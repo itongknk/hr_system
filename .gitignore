@@ -1,0 +1,5 @@
+﻿uploads/
+*.bak
+*.bak_*
+*.log
+.env

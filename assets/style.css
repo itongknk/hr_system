@@ -1,0 +1,2247 @@
+@import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&family=Prompt:wght@400;600&family=Sarabun:wght@300;400;600&family=Inter:wght@300;400;600&display=swap');
+
+:root {
+    --page-bg: #f4f6f9;
+    --color-body: #333333;
+    --color-heading: #222222;
+    --color-logo: #007bff;
+    --font-body: 'Sarabun', sans-serif;
+    --font-heading: 'Kanit', sans-serif;
+    --font-logo: 'Prompt', sans-serif;
+    --size-body: 1rem;
+    --size-heading: 2rem;
+    --size-logo: 1.5rem;
+    --card-radius: 14px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--page-bg, #f4f6f9);
+    color: var(--color-body, #333333);
+    font-family: var(--font-body, 'Sarabun'), sans-serif;
+    font-size: var(--size-body, 1rem);
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading, 'Kanit'), sans-serif;
+    color: var(--color-heading, #222222);
+}
+
+.section-title h2, .products-section h2 {
+    font-size: var(--size-heading, 2rem);
+}
+
+.logo {
+    font-family: var(--font-logo, 'Prompt'), sans-serif;
+    color: var(--color-logo, #007bff);
+    font-size: var(--size-logo, 1.5rem);
+    font-weight: bold;
+}
+
+/* ส่วนหน้าเว็บไซต์ทั่วไป */
+.site-navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 80px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+.nav-links {
+    list-style: none;
+    display: flex;
+    gap: 30px;
+}
+.nav-links a {
+    text-decoration: none;
+    color: #555;
+    font-weight: 500;
+    transition: color 0.3s;
+}
+.nav-links a:hover {
+    color: #007bff;
+}
+.admin-link {
+    text-decoration: none;
+    color: #333;
+    background: #e9ecef;
+    padding: 8px 15px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+}
+
+.promo-banner {
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    color: #fff;
+    padding: 40px 80px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 30px 80px;
+    border-radius: 12px;
+}
+.promo-banner h2 {
+    font-size: 2rem;
+    margin-bottom: 10px;
+    color: #fff;
+}
+.promo-banner a {
+    background: #fff;
+    color: #007bff;
+    padding: 10px 20px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.hero-slider {
+    position: relative;
+    max-width: 1250px;
+    margin: 40px auto;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    background: #fff;
+}
+.slide {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 60px 80px;
+    background: #fff;
+}
+.slide.active {
+    display: flex;
+    animation: fadeIn 0.8s ease-in-out;
+}
+.slide-content {
+    flex: 1;
+    padding-right: 40px;
+}
+.slide-content h1 {
+    font-size: calc(var(--size-heading, 2rem) * 1.3);
+    margin-bottom: 20px;
+}
+.slide-content p {
+    margin-bottom: 30px;
+    line-height: 1.6;
+    font-size: 1.1rem;
+    color: #666;
+}
+.slide-image {
+    flex: 1;
+    text-align: center;
+}
+.slide-image img {
+    max-width: 100%;
+    border-radius: 12px;
+    height: 350px;
+    object-fit: cover;
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.video-section {
+    max-width: 1250px;
+    margin: 40px auto;
+    padding: 0 80px;
+    text-align: center;
+}
+.video-section h3 {
+    margin-bottom: 20px;
+}
+.video-container {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%;
+    height: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+.video-container iframe, .video-container video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+.main-layout {
+    max-width: 1250px;
+    margin: 0 auto;
+    padding: 0 80px;
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    gap: 40px;
+}
+.products-section {
+    padding: 40px 0;
+}
+.section-title {
+    margin-bottom: 30px;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 25px;
+}
+.product-card {
+    background: #fff;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    transition: transform 0.3s;
+}
+.product-card:hover {
+    transform: translateY(-5px);
+}
+.product-card img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+}
+.product-info {
+    padding: 15px;
+}
+.product-info h3 {
+    font-size: 1.1rem;
+    margin-bottom: 8px;
+}
+.product-info .desc {
+    font-size: 0.9em;
+    opacity: 0.8;
+    margin-bottom: 12px;
+    height: 35px;
+    overflow: hidden;
+}
+.price-action {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.price {
+    font-size: 1.15rem;
+    font-weight: bold;
+    color: #e63946;
+}
+.btn-buy {
+    background: #28a745;
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 0.85rem;
+}
+
+.sidebar {
+    margin-top: 40px;
+}
+.widget-card {
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    margin-bottom: 20px;
+}
+.widget-card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 10px;
+    color: #007bff;
+    border-bottom: 2px solid #f1f1f1;
+    padding-bottom: 5px;
+}
+.widget-card p {
+    line-height: 1.5;
+}
+
+.stats-floating-widget {
+    position: fixed;
+    bottom: 30px;
+    left: 30px;
+    width: 260px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.15);
+    z-index: 9998;
+    border-left: 5px solid #007bff;
+    overflow: hidden;
+    font-size: 0.85rem;
+}
+.stats-floating-header {
+    background: #007bff;
+    color: #fff;
+    padding: 8px 12px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.stats-floating-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #444;
+}
+.stats-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.stats-row i {
+    color: #007bff;
+    width: 16px;
+    text-align: center;
+}
+
+.floating-widget {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    width: 280px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.2);
+    z-index: 9999;
+    border-left: 5px solid #28a745;
+    overflow: hidden;
+}
+.floating-header {
+    background: #28a745;
+    color: #fff;
+    padding: 10px 15px;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.floating-body {
+    padding: 15px;
+    line-height: 1.4;
+}
+
+.footer {
+    background: #1a1a1a;
+    color: #fff;
+    padding: 60px 80px 20px 80px;
+    margin-top: 60px;
+}
+.footer h3 {
+    color: #fff;
+}
+.footer-content {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 40px;
+    max-width: 1100px;
+    margin: 0 auto 40px auto;
+}
+.footer-col p, .footer-col li a {
+    color: #aaa;
+    font-size: 0.95rem;
+    line-height: 1.8;
+    text-decoration: none;
+}
+.footer-col ul {
+    list-style: none;
+}
+.footer-bottom {
+    text-align: center;
+    border-top: 1px solid #333;
+    padding-top: 20px;
+    color: #777;
+    font-size: 0.85rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+.footer-stats {
+    display: flex;
+    gap: 20px;
+    font-size: 0.9rem;
+    color: #ccc;
+}
+.footer-stats i {
+    color: #007bff;
+    margin-right: 5px;
+}
+
+.btn-del {
+    background: #dc3545;
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 3px;
+    text-decoration: none;
+    font-size: 0.85rem;
+}
+.btn-edit {
+    background: #ffc107;
+    color: #000;
+    padding: 5px 10px;
+    border-radius: 3px;
+    text-decoration: none;
+    font-size: 0.85rem;
+    margin-right: 5px;
+}
+.logout-bar {
+    background: #333;
+    color: #fff;
+    padding: 10px 80px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+}
+.logout-bar a {
+    color: #ffc107;
+    text-decoration: underline;
+}
+
+/* ส่วนหน้า HR Admin (ใช้ร่วมกับ Bootstrap 5 แบบไม่ชนกับ .navbar กลาง) */
+.hr-admin-page .card {
+    border-radius: var(--card-radius);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+.hr-admin-page .nav-tabs {
+    border-bottom: 1px solid #dee2e6;
+    gap: 0.25rem;
+    scrollbar-width: thin;
+}
+.hr-admin-page .nav-tabs .nav-link {
+    color: #495057;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px 10px 0 0;
+    font-size: 0.9rem;
+}
+.hr-admin-page .nav-tabs .nav-link.active {
+    color: #0d6efd;
+    background-color: #ffffff;
+    border-bottom: 3px solid #0d6efd;
+}
+.hr-admin-page .settings-nav .list-group-item.active {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+    font-weight: 600;
+}
+.hr-admin-page .secret-badge {
+    font-family: monospace;
+    font-size: 0.85rem;
+}
+.hr-admin-page #branchPickerMap {
+    height: 220px;
+    border-radius: 10px;
+    border: 1px solid #dee2e6;
+    z-index: 1;
+}
+
+/* รองรับมือถือเป็นหลัก (Mobile-First <= 767.98px) */
+@media (max-width: 767.98px) {
+    .site-navbar,
+    .promo-banner,
+    .video-section,
+    .main-layout,
+    .footer,
+    .logout-bar {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    .hr-admin-page .container-fluid.px-4 {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+    .hr-admin-page .navbar .container-fluid.px-4 {
+        padding-left: 0.85rem !important;
+        padding-right: 0.85rem !important;
+    }
+    .hr-admin-page .navbar-brand {
+        font-size: 1rem;
+        margin-right: 0.25rem;
+    }
+    .hr-admin-page .navbar .btn-sm {
+        padding: 0.35rem 0.6rem;
+        font-size: 0.78rem;
+    }
+    .hr-admin-page .navbar-text {
+        width: 100%;
+        font-size: 0.78rem !important;
+        padding-top: 0.15rem;
+    }
+    .hr-admin-page .card {
+        border-radius: 12px;
+    }
+    .hr-admin-page .card-body,
+    .hr-admin-page .card.p-3,
+    .hr-admin-page .card.p-4 {
+        padding: 0.9rem !important;
+    }
+    .hr-admin-page .form-control,
+    .hr-admin-page .form-select,
+    .hr-admin-page .btn {
+        min-height: 40px;
+    }
+    .hr-admin-page .form-control-sm,
+    .hr-admin-page .form-select-sm {
+        min-height: 36px;
+        font-size: 0.875rem;
+    }
+    .hr-admin-page .form-check-input {
+        width: 1.15em;
+        height: 1.15em;
+    }
+    .hr-admin-page .table {
+        font-size: 0.82rem;
+    }
+    .hr-admin-page .table th,
+    .hr-admin-page .table td {
+        padding: 0.5rem 0.45rem;
+        white-space: nowrap;
+    }
+    .hr-admin-page .case-rule-item {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        padding: 0.5rem !important;
+        margin-bottom: 0.5rem !important;
+    }
+    .hr-admin-page #branchPickerMap {
+        height: 190px;
+    }
+    .stats-floating-widget,
+    .floating-widget {
+        bottom: 14px;
+        width: calc(50% - 20px);
+    }
+    .stats-floating-widget {
+        left: 14px;
+    }
+    .floating-widget {
+        right: 14px;
+    }
+}
+
+@media print {
+    body * { visibility: hidden; }
+    #printableReportArea, #printableReportArea * { visibility: visible; }
+    #printableReportArea { position: absolute; left: 0; top: 0; width: 100%; }
+    .no-print { display: none !important; }
+}
+```[cite: 7]
+
+---
+
+### 2. ไฟล์ `admin/index.php` (ฉบับผสานตัวแปรหัวไฟล์ + แก้ลิงก์แผนที่ + พร้อมใช้)
+
+```php
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+
+// หากมีไฟล์เชื่อมต่อระบบ/ฐานข้อมูล/สิทธิ์เดิม สามารถเปิดบรรทัดที่ตรงกับโครงสร้างโปรเจกต์ได้
+// require_once __DIR__ . '/../config/db.php';
+// require_once __DIR__ . '/../includes/auth.php';
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(16));
+}
+$csrf = $_SESSION['csrf_token'];
+
+if (!function_exists('sanitizeHttpUrl')) {
+    function sanitizeHttpUrl(string $url): string {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        if (preg_match('#^(https?://|/|\.\./)#i', $url)) {
+            return $url;
+        }
+        return '';
+    }
+}
+
+if (!function_exists('normalizeAdminRole')) {
+    function normalizeAdminRole(string $role): string {
+        $r = strtolower(trim($role));
+        return $r !== '' ? $r : 'employee';
+    }
+}
+
+if (!function_exists('getAdminRoleMeta')) {
+    function getAdminRoleMeta(string $role): array {
+        $map = [
+            'super_admin'    => ['label' => 'Super Admin'],
+            'hr_admin'       => ['label' => 'Company / HR Admin'],
+            'branch_manager' => ['label' => 'Branch Manager'],
+            'supervisor'     => ['label' => 'Supervisor / HR Staff'],
+            'employee'       => ['label' => 'Employee'],
+        ];
+        return $map[normalizeAdminRole($role)] ?? ['label' => $role];
+    }
+}
+
+if (!function_exists('validateBranchCoordinates')) {
+    function validateBranchCoordinates(float $lat, float $lng): ?string {
+        if ($lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
+            return 'ละติจูดหรือลองจิจูดอยู่นอกช่วงที่ถูกต้อง';
+        }
+        if (abs($lat) < 0.00001 && abs($lng) < 0.00001) {
+            return 'พิกัดเป็น 0,0 กรุณาตรวจสอบตำแหน่งสาขา';
+        }
+        return null;
+    }
+}
+
+if (!function_exists('maskSecretValue')) {
+    function maskSecretValue(string $val): string {
+        $val = trim($val);
+        if ($val === '') {
+            return 'ยังไม่ได้ตั้งค่า';
+        }
+        $len = mb_strlen($val);
+        if ($len <= 6) {
+            return str_repeat('*', $len);
+        }
+        return mb_substr($val, 0, 3) . str_repeat('*', min(8, $len - 6)) . mb_substr($val, -3);
+    }
+}
+
+$actor              = $actor ?? ['full_name' => (string)($_SESSION['full_name'] ?? 'ผู้ดูแลระบบ')];
+$current_user_role  = normalizeAdminRole((string)($current_user_role ?? ($_SESSION['role'] ?? 'super_admin')));
+$roleMeta           = $roleMeta ?? getAdminRoleMeta($current_user_role);
+$is_admin_or_hr     = $is_admin_or_hr ?? in_array($current_user_role, ['super_admin', 'hr_admin'], true);
+$is_manager         = $is_manager ?? ($is_admin_or_hr || in_array($current_user_role, ['branch_manager', 'supervisor'], true));
+$branchScope        = $branchScope ?? ['all_branches' => $is_admin_or_hr, 'branch' => (string)($_SESSION['branch'] ?? '')];
+
+$employees          = $employees ?? [];
+$pending_leaves     = $pending_leaves ?? [];
+$pending_emps       = $pending_emps ?? [];
+$departments        = $departments ?? [];
+$leave_types        = $leave_types ?? [];
+$branch_locs        = $branch_locs ?? [];
+$shifts             = $shifts ?? [];
+$allEmployeeQuotas  = $allEmployeeQuotas ?? [];
+$empAllowedBranchesMap = $empAllowedBranchesMap ?? [];
+$empAllowedShiftsMap   = $empAllowedShiftsMap ?? [];
+$empCaseRulesMap       = $empCaseRulesMap ?? [];
+$settings_data      = $settings_data ?? [];
+$settings_audit_logs = $settings_audit_logs ?? [];
+
+$totalEmps          = $totalEmps ?? count($employees);
+$todayClockIn       = $todayClockIn ?? 0;
+$todayLeaves        = $todayLeaves ?? 0;
+
+$report_type        = $report_type ?? trim((string)($_GET['type'] ?? ''));
+$start_date         = $start_date ?? trim((string)($_GET['start_date'] ?? date('Y-m-01')));
+$end_date           = $end_date ?? trim((string)($_GET['end_date'] ?? date('Y-m-t')));
+$filter_branch      = $filter_branch ?? trim((string)($_GET['branch'] ?? ''));
+$filter_dept        = $filter_dept ?? trim((string)($_GET['department'] ?? ''));
+$filter_role        = $filter_role ?? trim((string)($_GET['role'] ?? ''));
+$filter_user        = $filter_user ?? trim((string)($_GET['employee_id'] ?? ''));
+$reportDataset      = $reportDataset ?? null;
+
+$validTabs = [
+    'leave-panel',
+    'mgr-leave-panel',
+    'emp-app-panel',
+    'emp-manage-panel',
+    'dept-panel',
+    'leave-type-panel',
+    'location-panel',
+    'report-panel',
+    'settings-panel',
+];
+$requestedTab = trim((string)($_GET['tab'] ?? ''));
+if (!isset($activeTab)) {
+    if ($requestedTab !== '' && in_array($requestedTab, $validTabs, true)) {
+        $activeTab = $requestedTab;
+    } elseif ($report_type !== '') {
+        $activeTab = 'report-panel';
+    } else {
+        $activeTab = 'leave-panel';
+    }
+}
+
+$hasGoogleDriveSa   = $hasGoogleDriveSa ?? (trim((string)($settings_data['google_drive_service_account_json'] ?? '')) !== '');
+$googleSaEmail      = $googleSaEmail ?? '';
+if ($googleSaEmail === '' && $hasGoogleDriveSa) {
+    $parsedSa = json_decode((string)$settings_data['google_drive_service_account_json'], true);
+    if (is_array($parsedSa)) {
+        $googleSaEmail = (string)($parsedSa['client_email'] ?? '');
+    }
+}
+$hasLineToken       = $hasLineToken ?? (trim((string)($settings_data['line_access_token'] ?? '')) !== '');
+$hasLineSecret      = $hasLineSecret ?? (trim((string)($settings_data['line_channel_secret'] ?? '')) !== '');
+$reqLineApp         = $reqLineApp ?? (($settings_data['require_line_app_timeclock'] ?? '1') === '1');
+$allowBrowserTc     = $allowBrowserTc ?? ((!$reqLineApp) && (($settings_data['allow_browser_timeclock'] ?? '0') === '1'));
+
+$msgCode            = $msgCode ?? trim((string)($_GET['msg'] ?? ''));
+$detailMsg          = $detailMsg ?? trim((string)($_GET['detail'] ?? ''));
+$driveLink          = $driveLink ?? sanitizeHttpUrl((string)($_GET['drive_link'] ?? ''));
+$driveName          = $driveName ?? trim((string)($_GET['drive_name'] ?? ''));
+$alertType          = $alertType ?? ((trim((string)($_GET['type'] ?? '')) === 'danger') ? 'danger' : 'success');
+
+$msgMap = $msgMap ?? [
+    'leave_updated'            => 'อัปเดตสถานะคำขอลาเรียบร้อยแล้ว',
+    'emp_approved'             => 'อนุมัติพนักงานใหม่เรียบร้อยแล้ว',
+    'emp_saved'                => 'บันทึกข้อมูลพนักงาน เงื่อนไขหลายสาขา/หลายกะ และเงื่อนไขรายเคสเรียบร้อยแล้ว',
+    'dept_saved'               => 'เพิ่มแผนกเรียบร้อยแล้ว',
+    'dept_updated'             => 'แก้ไขชื่อแผนกเรียบร้อยแล้ว',
+    'dept_deleted'             => 'ลบแผนกเรียบร้อยแล้ว',
+    'branch_saved'             => 'เพิ่มสาขาและพิกัด GPS เรียบร้อยแล้ว',
+    'branch_updated'           => 'อัปเดตข้อมูลสาขาและพิกัด GPS เรียบร้อยแล้ว',
+    'branch_deleted'           => 'ลบสาขาเรียบร้อยแล้ว',
+    'invalid_gps'              => 'ไม่สามารถบันทึกพิกัดสาขาได้: ' . ($detailMsg !== '' ? $detailMsg : 'พิกัดไม่ถูกต้อง'),
+    'leavetype_saved'          => 'เพิ่มประเภทการลาเรียบร้อยแล้ว',
+    'leavetype_updated'        => 'แก้ไขประเภทการลาและโควตาตั้งต้นเรียบร้อยแล้ว',
+    'leavetype_deleted'        => 'ลบประเภทการลาเรียบร้อยแล้ว',
+    'shift_saved'              => 'เพิ่มกะเวลาเรียบร้อยแล้ว',
+    'shift_updated'            => 'แก้ไขกะเวลาทำงานเรียบร้อยแล้ว',
+    'shift_deleted'            => 'ลบกะเวลาเรียบร้อยแล้ว',
+    'settings_saved'           => 'บันทึกการตั้งค่าระบบและประวัติการแก้ไขเรียบร้อยแล้ว',
+    'leave_created_by_manager' => 'สร้างรายการลาแทนพนักงานเรียบร้อยแล้ว',
+    'drive_exported'           => 'ส่งออกรายงานไปยัง Google Drive สำเร็จแล้ว',
+    'drive_failed'             => 'ส่งออกไปยัง Google Drive ไม่สำเร็จ: ' . ($detailMsg !== '' ? $detailMsg : 'กรุณาตรวจสอบการตั้งค่า'),
+    'action_failed'            => 'ไม่สามารถดำเนินการได้' . ($detailMsg !== '' ? ': ' . $detailMsg : ' กรุณาตรวจสอบข้อมูลหรือลองใหม่อีกครั้ง'),
+];
+$alertText = $alertText ?? ($msgMap[$msgCode] ?? '');
+$sharedStyleRelPath = file_exists(__DIR__ . '/../assets/style.css') ? '../assets/style.css' : '../assets/style .css';
+?>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แผงควบคุมระบบ (Admin Control Panel)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="<?= htmlspecialchars($sharedStyleRelPath, ENT_QUOTES, 'UTF-8') ?>">
+</head>
+<body class="hr-admin-page">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+    <div class="container-fluid px-4">
+        <a class="navbar-brand fw-bold" href="index.php"><i class="fa fa-cogs text-warning me-1"></i> ระบบบริหารจัดการ HR &amp; ลงเวลา</a>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="dashboard.php" class="btn btn-outline-info btn-sm">
+                <i class="fa fa-gauge-high me-1"></i> ภาพรวม Dashboard
+            </a>
+            <a href="../user/profile.php" class="btn btn-outline-light btn-sm me-2">
+                <i class="fa fa-home me-1"></i> กลับหน้าโปรไฟล์
+            </a>
+            <span class="navbar-text text-white small">
+                <?= htmlspecialchars((string)($actor['full_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                (<?= htmlspecialchars((string)($roleMeta['label'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)
+            </span>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid px-4 mb-5">
+
+<?php if ($alertText !== ''): ?>
+    <div class="alert alert-<?= htmlspecialchars($alertType, ENT_QUOTES, 'UTF-8') ?> alert-dismissible fade show shadow-sm" role="alert">
+        <?= htmlspecialchars($alertText, ENT_QUOTES, 'UTF-8') ?>
+        <?php if ($msgCode === 'drive_exported' && $driveLink !== ''): ?>
+            — <a href="<?= htmlspecialchars($driveLink, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="alert-link fw-bold">
+                <i class="fa-brands fa-google-drive"></i> เปิดไฟล์ <?= htmlspecialchars($driveName !== '' ? $driveName : 'ใน Google Drive', ENT_QUOTES, 'UTF-8') ?>
+            </a>
+        <?php endif; ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+<?php endif; ?>
+
+<?php if ($is_admin_or_hr): ?>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card p-3 border-start border-primary border-4 bg-white">
+            <div class="text-muted small fw-bold">👥 พนักงานทั้งหมด</div>
+            <div class="fs-3 fw-bold text-primary"><?= (int)$totalEmps ?> <span class="fs-6 text-muted">คน</span></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-3 border-start border-success border-4 bg-white">
+            <div class="text-muted small fw-bold">⏰ ลงเวลาวันนี้</div>
+            <div class="fs-3 fw-bold text-success"><?= (int)$todayClockIn ?> <span class="fs-6 text-muted">คน</span></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-3 border-start border-warning border-4 bg-white">
+            <div class="text-muted small fw-bold">📝 ลาหยุดวันนี้</div>
+            <div class="fs-3 fw-bold text-warning"><?= (int)$todayLeaves ?> <span class="fs-6 text-muted">คน</span></div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<ul class="nav nav-tabs mb-4 flex-nowrap overflow-auto pb-1" id="adminTab" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'leave-panel' ? 'active' : '' ?>" id="leave-tab" data-bs-toggle="tab" data-bs-target="#leave-panel" type="button">
+            <i class="fa fa-calendar-check text-warning me-1"></i> อนุมัติการลา <span class="badge bg-danger"><?= count($pending_leaves) ?></span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'mgr-leave-panel' ? 'active' : '' ?>" id="mgr-leave-tab" data-bs-toggle="tab" data-bs-target="#mgr-leave-panel" type="button">
+            <i class="fa fa-user-pen text-primary me-1"></i> ทำรายการลาแทน
+        </button>
+    </li>
+
+    <?php if ($is_admin_or_hr): ?>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'emp-app-panel' ? 'active' : '' ?>" id="emp-app-tab" data-bs-toggle="tab" data-bs-target="#emp-app-panel" type="button">
+            <i class="fa fa-user-plus text-success me-1"></i> อนุมัติพนักงานใหม่ <span class="badge bg-primary"><?= count($pending_emps) ?></span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'emp-manage-panel' ? 'active' : '' ?>" id="emp-manage-tab" data-bs-toggle="tab" data-bs-target="#emp-manage-panel" type="button">
+            <i class="fa fa-users text-primary me-1"></i> จัดการพนักงาน
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'dept-panel' ? 'active' : '' ?>" id="dept-tab" data-bs-toggle="tab" data-bs-target="#dept-panel" type="button">
+            <i class="fa fa-sitemap text-info me-1"></i> แผนก
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'leave-type-panel' ? 'active' : '' ?>" id="leave-type-tab" data-bs-toggle="tab" data-bs-target="#leave-type-panel" type="button">
+            <i class="fa fa-list-alt text-secondary me-1"></i> ประเภทการลา
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'location-panel' ? 'active' : '' ?>" id="location-tab" data-bs-toggle="tab" data-bs-target="#location-panel" type="button">
+            <i class="fa fa-map-marker-alt text-danger me-1"></i> สาขา/พิกัด &amp; กะเวลา
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'report-panel' ? 'active' : '' ?>" id="report-tab" data-bs-toggle="tab" data-bs-target="#report-panel" type="button">
+            <i class="fa fa-chart-bar text-success me-1"></i> ระบบรายงาน
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link <?= $activeTab === 'settings-panel' ? 'active' : '' ?>" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings-panel" type="button">
+            <i class="fa fa-cog text-dark me-1"></i> ตั้งค่าระบบกลาง &amp; กฎ GPS
+        </button>
+    </li>
+    <?php endif; ?>
+</ul>
+
+<div class="tab-content" id="adminTabContent">
+
+    <!-- 1. อนุมัติการลา -->
+    <div class="tab-pane fade <?= $activeTab === 'leave-panel' ? 'show active' : '' ?>" id="leave-panel">
+        <div class="card border-0">
+            <div class="card-header bg-white fw-bold"><i class="fa fa-list"></i> รายการคำขอลาที่รออนุมัติ</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-center">
+                        <thead class="table-light">
+                            <tr>
+                                <th>พนักงาน</th>
+                                <th>สาขา</th>
+                                <th>ประเภท</th>
+                                <th>ช่วงวันที่</th>
+                                <th>ไฟล์แนบ</th>
+                                <th>Manager</th>
+                                <th>HR Status</th>
+                                <th>การอนุมัติ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($pending_leaves)): ?>
+                                <tr><td colspan="8" class="py-4 text-muted">ไม่มีรายการขอลาที่รออนุมัติ</td></tr>
+                            <?php else: foreach ($pending_leaves as $pl): ?>
+                                <tr>
+                                    <td><strong><?= htmlspecialchars((string)($pl['full_name'] ?? $pl['line_user_id'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                    <td><?= htmlspecialchars((string)($pl['owner_branch'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><span class="badge bg-info text-dark"><?= htmlspecialchars((string)($pl['leave_type'] ?? 'ลาทั่วไป'), ENT_QUOTES, 'UTF-8') ?></span></td>
+                                    <td><?= htmlspecialchars(date('d/m/Y', strtotime((string)$pl['start_date'])), ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars(date('d/m/Y', strtotime((string)$pl['end_date'])), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>
+                                        <?php if (!empty($pl['has_file'])): ?>
+                                            <a href="../user/download_attachment.php?id=<?= (int)$pl['id'] ?>&action=view" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary"><i class="fa fa-file"></i> ดูไฟล์</a>
+                                        <?php else: ?> - <?php endif; ?>
+                                    </td>
+                                    <td><span class="badge bg-<?= ($pl['manager_status'] ?? '') === 'Approved' ? 'success' : 'warning text-dark' ?>"><?= ($pl['manager_status'] ?? '') === 'Approved' ? '✅ อนุมัติแล้ว' : '⏳ รอ Manager' ?></span></td>
+                                    <td><span class="badge bg-<?= ($pl['hr_status'] ?? '') === 'Approved' ? 'success' : 'warning text-dark' ?>"><?= ($pl['hr_status'] ?? '') === 'Approved' ? '✅ อนุมัติแล้ว' : '⏳ รอ HR' ?></span></td>
+                                    <td>
+                                        <form method="POST" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="leave_id" value="<?= (int)$pl['id'] ?>">
+                                            <?php if (($pl['manager_status'] ?? 'Pending') === 'Pending' && $is_manager): ?>
+                                                <button type="submit" name="leave_action" value="approve_manager" class="btn btn-sm btn-warning fw-bold">1️⃣ Manager อนุมัติ</button>
+                                            <?php elseif (($pl['manager_status'] ?? '') === 'Approved' && ($pl['hr_status'] ?? 'Pending') === 'Pending' && $is_admin_or_hr): ?>
+                                                <button type="submit" name="leave_action" value="approve_hr" class="btn btn-sm btn-success fw-bold">2️⃣ HR อนุมัติ</button>
+                                            <?php endif; ?>
+                                            <button type="submit" name="leave_action" value="reject_leave" class="btn btn-sm btn-danger" onclick="return confirm('ปฏิเสธคำขอนี้?');"><i class="fa fa-times"></i> ปฏิเสธ</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. ทำรายการลาแทน -->
+    <div class="tab-pane fade <?= $activeTab === 'mgr-leave-panel' ? 'show active' : '' ?>" id="mgr-leave-panel">
+        <div class="card border-0 shadow-sm p-4">
+            <h5 class="fw-bold mb-3"><i class="fa fa-pen-to-square text-primary"></i> ฟอร์มทำรายการลาแทนพนักงานในสังกัด</h5>
+            <form method="POST" class="row g-3">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="manager_create_leave" value="1">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">เลือกพนักงานในสังกัด</label>
+                    <select name="target_line_user_id" class="form-select" required>
+                        <option value="">-- เลือกพนักงาน --</option>
+                        <?php foreach ($employees as $empOption):
+                            if (empty($empOption['line_user_id'])) {
+                                continue;
+                            }
+                        ?>
+                            <option value="<?= htmlspecialchars((string)$empOption['line_user_id'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string)$empOption['full_name'], ENT_QUOTES, 'UTF-8') ?> (แผนก: <?= htmlspecialchars((string)($empOption['department'] ?? '-'), ENT_QUOTES, 'UTF-8') ?> · สาขา: <?= htmlspecialchars((string)($empOption['branch'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">ประเภทการลา</label>
+                    <select name="leave_type" class="form-select" required>
+                        <option value="">-- เลือกประเภทการลา --</option>
+                        <?php foreach ($leave_types as $lt):
+                            $ltName = (string)($lt['type_name'] ?? $lt['leave_name'] ?? $lt['name'] ?? '');
+                        ?>
+                            <option value="<?= htmlspecialchars($ltName, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($ltName, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">ตั้งแต่วันที่</label>
+                    <input type="date" name="start_date" class="form-control" required value="<?= htmlspecialchars(date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold small">ถึงวันที่</label>
+                    <input type="date" name="end_date" class="form-control" required value="<?= htmlspecialchars(date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-bold small">เหตุผลการลา</label>
+                    <textarea name="reason" class="form-control" rows="2" placeholder="ระบุเหตุผล..."></textarea>
+                </div>
+
+                <div class="col-12 text-end mt-4">
+                    <button type="submit" class="btn btn-primary px-4 fw-bold">
+                        <i class="fa fa-paper-plane"></i> ยื่นคำขอลาแทนพนักงาน
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <?php if ($is_admin_or_hr): ?>
+    <!-- 3. อนุมัติพนักงานใหม่ -->
+    <div class="tab-pane fade <?= $activeTab === 'emp-app-panel' ? 'show active' : '' ?>" id="emp-app-panel">
+        <div class="card border-0">
+            <div class="card-header bg-white fw-bold"><i class="fa fa-user-check"></i> รายชื่อสมัครใหม่ที่รออนุมัติ</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>ชื่อ-นามสกุล</th><th>แผนก</th><th class="text-center">การอนุมัติ</th></tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($pending_emps)): ?>
+                                <tr><td colspan="3" class="text-center py-4 text-muted">ไม่มีพนักงานใหม่รออนุมัติ</td></tr>
+                            <?php else: foreach ($pending_emps as $pe): ?>
+                                <tr>
+                                    <td><strong><?= htmlspecialchars((string)($pe['full_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                    <td><?= htmlspecialchars((string)($pe['department'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="text-center">
+                                        <form method="POST" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="approve_emp_id" value="<?= (int)$pe['id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-success"><i class="fa fa-check"></i> อนุมัติสิทธิ์เข้าใช้งาน</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. จัดการพนักงาน -->
+    <div class="tab-pane fade <?= $activeTab === 'emp-manage-panel' ? 'show active' : '' ?>" id="emp-manage-panel">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body p-3 bg-light rounded">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="fa fa-search text-muted"></i></span>
+                            <input type="text" id="searchEmpInput" class="form-control" placeholder="ค้นหาชื่อ-นามสกุล...">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <select id="filterDeptSelect" class="form-select">
+                            <option value="">-- กรองตามแผนก (ทั้งหมด) --</option>
+                            <?php foreach ($departments as $d):
+                                $dName = (string)($d['department_name'] ?? $d['name'] ?? ''); ?>
+                                <option value="<?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-2 text-end">
+                        <span class="badge bg-secondary" id="empCountBadge">ทั้งหมด <?= count($employees) ?> คน</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion" id="empAccordion">
+            <?php foreach ($employees as $emp):
+                $empId = (int)$emp['id'];
+                $empLineId = (string)($emp['line_user_id'] ?? '');
+                $empRole = normalizeAdminRole((string)($emp['role'] ?? 'employee'));
+                $badgeColor = 'info';
+                if ($empRole === 'super_admin') {
+                    $badgeColor = 'danger';
+                } elseif ($empRole === 'branch_manager') {
+                    $badgeColor = 'warning text-dark';
+                } elseif ($empRole === 'hr_admin') {
+                    $badgeColor = 'success';
+                } elseif ($empRole === 'supervisor') {
+                    $badgeColor = 'primary';
+                }
+                $curAllowedB = $empAllowedBranchesMap[$empId] ?? [];
+                $curAllowedS = $empAllowedShiftsMap[$empId] ?? [];
+                $curCaseRules = !empty($empCaseRulesMap[$empId]) ? $empCaseRulesMap[$empId] : [[]];
+            ?>
+            <div class="accordion-item mb-2 border rounded emp-item" data-dept="<?= htmlspecialchars((string)($emp['department'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapse<?= $empId ?>">
+                        <div class="d-flex w-100 justify-content-between align-items-center me-3">
+                            <div>
+                                <strong><?= htmlspecialchars((string)($emp['full_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong>
+                                <small class="text-muted ms-2">(แผนก: <?= htmlspecialchars((string)($emp['department'] ?? '-'), ENT_QUOTES, 'UTF-8') ?> | สาขา: <?= htmlspecialchars((string)($emp['branch'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>)</small>
+                            </div>
+                            <span class="badge bg-<?= $badgeColor ?>"><?= htmlspecialchars(getAdminRoleMeta($empRole)['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                        </div>
+                    </button>
+                </h2>
+                <div id="collapse<?= $empId ?>" class="accordion-collapse collapse" data-bs-parent="#empAccordion">
+                    <div class="accordion-body bg-light">
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="emp_id" value="<?= $empId ?>">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">ชื่อ-นามสกุล</label>
+                                    <input type="text" name="full_name" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($emp['full_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">แผนก</label>
+                                    <select name="department" class="form-select form-select-sm">
+                                        <option value="">-- เลือกแผนก --</option>
+                                        <?php foreach ($departments as $d):
+                                            $dName = (string)($d['department_name'] ?? $d['name'] ?? ''); ?>
+                                            <option value="<?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?>" <?= (trim((string)($emp['department'] ?? '')) === trim($dName)) ? 'selected' : '' ?>><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">สาขาหลัก (Default Branch)</label>
+                                    <select name="branch" class="form-select form-select-sm">
+                                        <option value="">-- เลือกสาขาหลัก --</option>
+                                        <?php foreach ($branch_locs as $loc):
+                                            $bName = (string)($loc['branch_name'] ?? '');
+                                        ?>
+                                            <option value="<?= htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') ?>" <?= (trim((string)($emp['branch'] ?? '')) === trim($bName)) ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">กะเวลาทำงานหลัก (Default Shift)</label>
+                                    <select name="shift_id" class="form-select form-select-sm">
+                                        <option value="">-- ไม่ระบุกะเวลา --</option>
+                                        <?php foreach ($shifts as $sf): ?>
+                                            <option value="<?= (int)$sf['id'] ?>" <?= (string)($emp['shift_id'] ?? '') === (string)$sf['id'] ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars((string)$sf['shift_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars(substr((string)$sf['work_start_time'], 0, 5), ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars(substr((string)$sf['work_end_time'], 0, 5), ENT_QUOTES, 'UTF-8') ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">สิทธิ์ใช้งาน (Role)</label>
+                                    <select name="role" class="form-select form-select-sm">
+                                        <option value="employee" <?= ($empRole === 'employee') ? 'selected' : '' ?>>Employee</option>
+                                        <option value="supervisor" <?= ($empRole === 'supervisor') ? 'selected' : '' ?>>Supervisor / HR Staff</option>
+                                        <option value="branch_manager" <?= ($empRole === 'branch_manager') ? 'selected' : '' ?>>Branch Manager</option>
+                                        <option value="hr_admin" <?= ($empRole === 'hr_admin') ? 'selected' : '' ?>>Company / HR Admin</option>
+                                        <?php if ($current_user_role === 'super_admin'): ?>
+                                            <option value="super_admin" <?= ($empRole === 'super_admin') ? 'selected' : '' ?>>Super Admin</option>
+                                        <?php endif; ?>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">รูปโปรไฟล์ (Avatar URL)</label>
+                                    <input type="text" name="avatar" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($emp['avatar'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="https://...">
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">วันเริ่มงาน (Hire Date)</label>
+                                    <input type="date" name="hire_date" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($emp['hire_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                </div>
+
+                                <div class="col-md-8">
+                                    <label class="form-label fw-bold">ประวัติย่อ (Bio)</label>
+                                    <input type="text" name="bio" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($emp['bio'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="แนะนำตัวสั้นๆ...">
+                                </div>
+
+                                <div class="col-md-12">
+                                    <div class="d-flex flex-wrap gap-4 mt-2">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" name="enforce_gps" value="1" id="enforceGps<?= $empId ?>" <?= (int)($emp['enforce_gps'] ?? 0) === 1 ? 'checked' : '' ?>>
+                                            <label class="form-check-label fw-bold text-danger" for="enforceGps<?= $empId ?>">🛡️ บังคับตรวจสอบ GPS</label>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" name="allow_multi_branch" value="1" id="allowMultiBranch<?= $empId ?>" <?= (int)($emp['allow_multi_branch'] ?? 0) === 1 ? 'checked' : '' ?>>
+                                            <label class="form-check-label fw-bold text-primary" for="allowMultiBranch<?= $empId ?>">🏢 อนุญาตลงเวลาข้ามสาขา</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold small text-dark">สาขาที่ลงเวลาได้มากกว่า 1 สาขา</label>
+                                    <div class="border rounded p-2 bg-white" style="max-height: 150px; overflow-y: auto;">
+                                        <?php foreach ($branch_locs as $locOpt):
+                                            $bOptId = (int)$locOpt['id'];
+                                            $bOptName = (string)($locOpt['branch_name'] ?? '');
+                                        ?>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="allowed_branch_ids[]" value="<?= $bOptId ?>" id="ab<?= $empId ?>_<?= $bOptId ?>" <?= in_array($bOptId, $curAllowedB, true) ? 'checked' : '' ?>>
+                                                <label class="form-check-label small" for="ab<?= $empId ?>_<?= $bOptId ?>"><?= htmlspecialchars($bOptName, ENT_QUOTES, 'UTF-8') ?></label>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold small text-dark">กะเวลาทำงานที่เข้าได้หลายกะ</label>
+                                    <div class="border rounded p-2 bg-white" style="max-height: 150px; overflow-y: auto;">
+                                        <?php foreach ($shifts as $sfOpt):
+                                            $sOptId = (int)$sfOpt['id'];
+                                        ?>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="allowed_shift_ids[]" value="<?= $sOptId ?>" id="as<?= $empId ?>_<?= $sOptId ?>" <?= in_array($sOptId, $curAllowedS, true) ? 'checked' : '' ?>>
+                                                <label class="form-check-label small" for="as<?= $empId ?>_<?= $sOptId ?>">
+                                                    <?= htmlspecialchars((string)$sfOpt['shift_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars(substr((string)$sfOpt['work_start_time'], 0, 5), ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars(substr((string)$sfOpt['work_end_time'], 0, 5), ENT_QUOTES, 'UTF-8') ?>)
+                                                </label>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+
+                                <div class="col-12">
+                                    <div class="border rounded p-2 bg-white">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="fw-bold small text-dark"><i class="fa fa-sliders text-warning"></i> เงื่อนไขรายเคสเฉพาะบุคคล (Rule Overrides)</span>
+                                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="addEmpCaseRule(<?= $empId ?>)">+ เพิ่มเงื่อนไข</button>
+                                        </div>
+                                        <div id="caseRulesBox<?= $empId ?>">
+                                            <?php foreach ($curCaseRules as $rIdx => $cr):
+                                                $cCode = (string)($cr['rule_code'] ?? '');
+                                                $cVal  = (string)($cr['rule_value'] ?? '');
+                                                $cFrom = (string)($cr['effective_from'] ?? '');
+                                                $cTo   = (string)($cr['effective_to'] ?? '');
+                                                $cRem  = (string)($cr['remark'] ?? '');
+                                                $cAct  = isset($cr['is_active']) ? ((int)$cr['is_active'] === 1) : true;
+                                            ?>
+                                                <div class="row g-2 align-items-center mb-1 case-rule-item">
+                                                    <div class="col-12 col-md-3">
+                                                        <select name="case_rules[<?= $rIdx ?>][rule_code]" class="form-select form-select-sm">
+                                                            <option value="">-- เงื่อนไขรายเคส --</option>
+                                                            <option value="grace_minutes_override" <?= $cCode === 'grace_minutes_override' ? 'selected' : '' ?>>อนุโลมสายพิเศษ (นาที)</option>
+                                                            <option value="dedup_minutes_override" <?= $cCode === 'dedup_minutes_override' ? 'selected' : '' ?>>กันสแกนซ้ำ (นาที)</option>
+                                                            <option value="gps_strict_scheduled_branch" <?= $cCode === 'gps_strict_scheduled_branch' ? 'selected' : '' ?>>ตรวจ GPS เฉพาะสาขาลงกะ (1/0)</option>
+                                                            <option value="attendance_source_priority" <?= $cCode === 'attendance_source_priority' ? 'selected' : '' ?>>ลำดับเวลา (scanner_first/online_first)</option>
+                                                            <option value="custom_case_note" <?= $cCode === 'custom_case_note' ? 'selected' : '' ?>>หมายเหตุพิเศษ</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-6 col-md-2"><input type="text" name="case_rules[<?= $rIdx ?>][rule_value]" class="form-control form-control-sm" placeholder="ค่า" value="<?= htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8') ?>"></div>
+                                                    <div class="col-6 col-md-2"><input type="date" name="case_rules[<?= $rIdx ?>][effective_from]" class="form-control form-control-sm" value="<?= htmlspecialchars($cFrom, ENT_QUOTES, 'UTF-8') ?>"></div>
+                                                    <div class="col-6 col-md-2"><input type="date" name="case_rules[<?= $rIdx ?>][effective_to]" class="form-control form-control-sm" value="<?= htmlspecialchars($cTo, ENT_QUOTES, 'UTF-8') ?>"></div>
+                                                    <div class="col-6 col-md-2"><input type="text" name="case_rules[<?= $rIdx ?>][remark]" class="form-control form-control-sm" placeholder="หมายเหตุ" value="<?= htmlspecialchars($cRem, ENT_QUOTES, 'UTF-8') ?>"></div>
+                                                    <div class="col-12 col-md-1 d-flex align-items-center justify-content-end gap-2">
+                                                        <input type="checkbox" class="form-check-input mt-0" name="case_rules[<?= $rIdx ?>][is_active]" value="1" <?= $cAct ? 'checked' : '' ?>>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeEmpCaseRule(this)">&times;</button>
+                                                    </div>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-12"><hr class="my-2"><h6 class="fw-bold text-secondary"><i class="fa fa-calendar-days"></i> โควตาวันลาประจำปี (วัน)</h6></div>
+                                <?php foreach ($leave_types as $lt):
+                                    $ltName = (string)($lt['type_name'] ?? $lt['leave_name'] ?? $lt['name'] ?? 'ลา');
+                                    $defaultDays = $lt['default_days'] ?? 0;
+                                    $val = $allEmployeeQuotas[$empLineId][$ltName] ?? $defaultDays;
+                                ?>
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted small">โควตา<?= htmlspecialchars($ltName, ENT_QUOTES, 'UTF-8') ?></label>
+                                        <input type="number" step="0.5" name="leave_quota[<?= htmlspecialchars($ltName, ENT_QUOTES, 'UTF-8') ?>]" class="form-control form-control-sm" value="<?= htmlspecialchars((string)$val, ENT_QUOTES, 'UTF-8') ?>">
+                                    </div>
+                                <?php endforeach; ?>
+
+                                <div class="col-12 text-end mt-3">
+                                    <button type="submit" name="save_employee" class="btn btn-sm btn-primary px-4 fw-bold"><i class="fa fa-save"></i> บันทึกข้อมูลพนักงาน</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+
+    <!-- 5. แผนก -->
+    <div class="tab-pane fade <?= $activeTab === 'dept-panel' ? 'show active' : '' ?>" id="dept-panel">
+        <div class="card p-3">
+            <h5 class="fw-bold"><i class="fa fa-sitemap"></i> จัดการแผนก (Departments)</h5>
+            <form method="POST" class="d-flex flex-column flex-sm-row gap-2 my-3">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="action_department" value="add">
+                <input type="text" name="department_name" class="form-control" placeholder="ชื่อแผนกใหม่..." required>
+                <button type="submit" class="btn btn-success text-nowrap"><i class="fa fa-plus"></i> เพิ่มแผนก</button>
+            </form>
+            <ul class="list-group">
+                <?php foreach($departments as $d):
+                    $dId = (int)$d['id'];
+                    $dName = (string)($d['department_name'] ?? $d['name'] ?? '');
+                ?>
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <span><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></span>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#editDeptBox<?= $dId ?>" title="แก้ไขชื่อแผนก">
+                                    <i class="fa fa-pen"></i> แก้ไข
+                                </button>
+                                <form method="POST" class="d-inline" onsubmit="return confirm('ยืนยันลบแผนกนี้?');">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="delete_dept_id" value="<?= $dId ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="collapse mt-2 pt-2 border-top" id="editDeptBox<?= $dId ?>">
+                            <form method="POST" class="d-flex flex-column flex-sm-row gap-2">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="update_dept_id" value="<?= $dId ?>">
+                                <input type="text" name="department_name" class="form-control form-control-sm" value="<?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?>" required>
+                                <button type="submit" class="btn btn-sm btn-primary text-nowrap fw-bold"><i class="fa fa-save"></i> บันทึก</button>
+                            </form>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 6. ประเภทการลา -->
+    <div class="tab-pane fade <?= $activeTab === 'leave-type-panel' ? 'show active' : '' ?>" id="leave-type-panel">
+        <div class="card p-3">
+            <h5 class="fw-bold mb-3"><i class="fa fa-list-alt"></i> ตั้งค่าประเภทการลา &amp; สิทธิ์ตั้งต้น</h5>
+            <form method="POST" class="row g-2 mb-4">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="action_leave_type" value="add">
+                <div class="col-md-6"><input type="text" name="type_name" class="form-control" placeholder="ชื่อประเภทการลา..." required></div>
+                <div class="col-md-4"><input type="number" step="0.5" min="0" name="default_days" class="form-control" placeholder="จำนวนวันตั้งต้น/ปี" required></div>
+                <div class="col-md-2"><button type="submit" class="btn btn-success w-100"><i class="fa fa-plus"></i> เพิ่มประเภท</button></div>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle text-center">
+                    <thead class="table-light"><tr><th>ชื่อประเภทการลา</th><th>โควตาตั้งต้น (วัน/ปี)</th><th>จัดการ</th></tr></thead>
+                    <tbody>
+                        <?php foreach($leave_types as $lt):
+                            $ltId = (int)$lt['id'];
+                            $ltName = (string)($lt['type_name'] ?? $lt['leave_name'] ?? $lt['name'] ?? '');
+                            $ltDays = $lt['default_days'] ?? 0;
+                        ?>
+                        <tr>
+                            <td><strong><?= htmlspecialchars($ltName, ENT_QUOTES, 'UTF-8') ?></strong></td>
+                            <td><?= htmlspecialchars((string)$ltDays, ENT_QUOTES, 'UTF-8') ?> วัน</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="collapse" data-bs-target="#editLtRow<?= $ltId ?>">
+                                    <i class="fa fa-pen"></i> แก้ไข
+                                </button>
+                                <form method="POST" class="d-inline" onsubmit="return confirm('ยืนยันลบ?');">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="delete_leavetype_id" value="<?= $ltId ?>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-trash"></i> ลบ</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="collapse bg-light" id="editLtRow<?= $ltId ?>">
+                            <td colspan="3">
+                                <form method="POST" class="row g-2 align-items-center justify-content-center">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="update_leavetype_id" value="<?= $ltId ?>">
+                                    <div class="col-md-5">
+                                        <input type="text" name="type_name" class="form-control form-control-sm" value="<?= htmlspecialchars($ltName, ENT_QUOTES, 'UTF-8') ?>" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="number" step="0.5" min="0" name="default_days" class="form-control form-control-sm" value="<?= htmlspecialchars((string)$ltDays, ENT_QUOTES, 'UTF-8') ?>" required>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold"><i class="fa fa-save"></i> บันทึก</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. สาขา/พิกัด & กะเวลา -->
+    <div class="tab-pane fade <?= $activeTab === 'location-panel' ? 'show active' : '' ?>" id="location-panel">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="fw-bold mb-0"><i class="fa fa-map-marked-alt text-danger"></i> จัดการสาขา &amp; พิกัด GPS</h5>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="detectCurrentGps('addBranchLat', 'addBranchLng', 'addBranchGpsStatus', true)">
+                            <i class="fa fa-location-crosshairs"></i> ดึงพิกัดปัจจุบัน
+                        </button>
+                    </div>
+
+                    <form method="POST" class="row g-2 mb-3 p-3 bg-light rounded border">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action_branch" value="add">
+                        <div class="col-12">
+                            <label class="small fw-bold text-secondary">ชื่อสาขา (ห้ามซ้ำกัน)</label>
+                            <input type="text" name="branch_name" class="form-control form-control-sm" placeholder="เช่น สำนักงานใหญ่ / สาขายโสธร" required>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="small fw-bold text-primary"><i class="fa-brands fa-google"></i> วางลิงก์ Google Maps หรือพิกัด (ดึงค่าให้อัตโนมัติ)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" name="google_maps_url" id="addGoogleMapsInput" class="form-control" placeholder="วางลิงก์จาก Google Maps หรือพิมพ์ 15.8043358, 104.1506568" oninput="parseMapsUrlToInputs(this.value, 'addBranchLat', 'addBranchLng', 'addBranchGpsStatus', true)">
+                                <a href="https://www.google.com/maps" target="_blank" rel="noopener" class="btn btn-outline-secondary">เปิด Maps</a>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-secondary">Latitude (ละติจูด)</label>
+                            <input type="text" name="latitude" id="addBranchLat" class="form-control form-control-sm" placeholder="15.8043358" required onchange="syncPickerFromInputs()">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-secondary">Longitude (ลองจิจูด)</label>
+                            <input type="text" name="longitude" id="addBranchLng" class="form-control form-control-sm" placeholder="104.1506568" required onchange="syncPickerFromInputs()">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-secondary">รัศมีจุดลงเวลา (เมตร)</label>
+                            <input type="number" name="radius_meters" id="addBranchRadius" class="form-control form-control-sm" value="100" min="10" max="100000" required onchange="syncPickerFromInputs()">
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="addBranchActive" checked>
+                                <label class="form-check-label small fw-bold" for="addBranchActive">เปิดใช้งานสาขา</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12 mt-2">
+                            <div class="small text-muted mb-1"><i class="fa fa-hand-pointer"></i> คลิกหรือลากหมุดบนแผนที่เพื่อกำหนดจุดและดูวงรัศมี:</div>
+                            <div id="branchPickerMap"></div>
+                        </div>
+
+                        <div class="col-12 mt-2">
+                            <button type="submit" class="btn btn-sm btn-success w-100 fw-bold"><i class="fa fa-plus"></i> เพิ่มสาขา</button>
+                        </div>
+                        <div class="col-12">
+                            <small id="addBranchGpsStatus" class="text-muted"></small>
+                        </div>
+                    </form>
+
+                    <div class="list-group">
+                        <?php foreach($branch_locs as $loc):
+                            $bId  = (int)$loc['id'];
+                            $bName = (string)($loc['branch_name'] ?? '');
+                            $bLat = (float)($loc['latitude'] ?? 0);
+                            $bLng = (float)($loc['longitude'] ?? 0);
+                            $bRad = (int)($loc['radius_meters'] ?? 100);
+                            $bUrl = (string)($loc['google_maps_url'] ?? '');
+                            $bActive = isset($loc['is_active']) ? ((int)$loc['is_active'] === 1) : true;
+                            $coordWarn = validateBranchCoordinates($bLat, $bLng);
+                            $mapUrl = $bUrl !== '' ? $bUrl : ('https://www.google.com/maps?q=' . rawurlencode((string)$bLat . ',' . (string)$bLng));
+                        ?>
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <strong><?= htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <span class="badge bg-<?= $bActive ? 'success' : 'secondary' ?> ms-1"><?= $bActive ? 'เปิดใช้งาน' : 'ปิดใช้งาน' ?></span>
+                                        <div class="text-muted small">
+                                            พิกัด: <?= htmlspecialchars((string)($loc['latitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars((string)($loc['longitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
+                                            (รัศมี <?= $bRad ?> ม.)
+                                            · <a href="<?= htmlspecialchars($mapUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">ดูแผนที่</a>
+                                        </div>
+                                        <?php if ($coordWarn !== null): ?>
+                                            <div class="badge bg-danger text-wrap text-start mt-1">
+                                                <i class="fa fa-triangle-exclamation"></i> <?= htmlspecialchars($coordWarn, ENT_QUOTES, 'UTF-8') ?> — กรุณากดแก้ไขพิกัด
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#editBranchBox<?= $bId ?>" title="แก้ไขพิกัด" onclick="focusPickerOn(<?= $bLat ?>, <?= $bLng ?>, <?= $bRad ?>)">
+                                            <i class="fa fa-pen"></i>
+                                        </button>
+                                        <form method="POST" class="d-inline" onsubmit="return confirm('ยืนยันลบสาขานี้?');">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="delete_branch_id" value="<?= $bId ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="ลบสาขา"><i class="fa fa-trash"></i></button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <div class="collapse mt-2 pt-2 border-top" id="editBranchBox<?= $bId ?>">
+                                    <form method="POST" class="row g-2">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="update_branch_id" value="<?= $bId ?>">
+                                        <div class="col-12">
+                                            <input type="text" name="branch_name" class="form-control form-control-sm" value="<?= htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') ?>" required>
+                                        </div>
+                                        <div class="col-12">
+                                            <input type="text" name="google_maps_url" class="form-control form-control-sm" value="<?= htmlspecialchars($bUrl, ENT_QUOTES, 'UTF-8') ?>" placeholder="วางลิงก์ Google Maps หรือพิกัดเพื่อดึงค่า" oninput="parseMapsUrlToInputs(this.value, 'editLat<?= $bId ?>', 'editLng<?= $bId ?>', 'editGpsStatus<?= $bId ?>', false)">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <input type="text" name="latitude" id="editLat<?= $bId ?>" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($loc['latitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="Latitude" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <input type="text" name="longitude" id="editLng<?= $bId ?>" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($loc['longitude'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="Longitude" required>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="number" name="radius_meters" class="form-control form-control-sm" value="<?= $bRad ?>" min="10" max="100000" required>
+                                        </div>
+                                        <div class="col-md-3 d-flex align-items-center">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="editActive<?= $bId ?>" <?= $bActive ? 'checked' : '' ?>>
+                                                <label class="form-check-label small" for="editActive<?= $bId ?>">ใช้งาน</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="detectCurrentGps('editLat<?= $bId ?>', 'editLng<?= $bId ?>', 'editGpsStatus<?= $bId ?>', false)">
+                                                <i class="fa fa-location-crosshairs"></i> พิกัดปัจจุบัน
+                                            </button>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">บันทึก</button>
+                                        </div>
+                                        <div class="col-12"><small id="editGpsStatus<?= $bId ?>" class="text-muted"></small></div>
+                                    </form>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+
+            <!-- กะเวลาทำงาน -->
+            <div class="col-lg-6">
+                <div class="card p-3">
+                    <h5 class="fw-bold mb-3"><i class="fa fa-clock text-primary"></i> กะเวลาทำงาน (Work Shifts)</h5>
+                    <form method="POST" class="row g-2 mb-3 p-3 bg-light rounded border">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action_shift" value="add">
+                        <div class="col-12"><input type="text" name="shift_name" class="form-control form-control-sm" placeholder="ชื่อกะ" required></div>
+                        <div class="col-md-6"><label class="small text-muted">เวลาเข้างาน</label><input type="time" name="start_time" class="form-control form-control-sm" required></div>
+                        <div class="col-md-6"><label class="small text-muted">เวลาเลิกงาน</label><input type="time" name="end_time" class="form-control form-control-sm" required></div>
+                        <div class="col-12 text-end"><button type="submit" class="btn btn-sm btn-success px-3"><i class="fa fa-plus"></i> เพิ่มกะเวลา</button></div>
+                    </form>
+                    <ul class="list-group">
+                        <?php foreach($shifts as $sf):
+                            $sId = (int)$sf['id'];
+                            $sName = (string)($sf['shift_name'] ?? '');
+                            $sStart = substr((string)$sf['work_start_time'], 0, 5);
+                            $sEnd = substr((string)$sf['work_end_time'], 0, 5);
+                        ?>
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <strong><?= htmlspecialchars($sName, ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <div class="text-muted small">เวลา: <?= htmlspecialchars($sStart, ENT_QUOTES, 'UTF-8') ?> - <?= htmlspecialchars($sEnd, ENT_QUOTES, 'UTF-8') ?> น.</div>
+                                    </div>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#editShiftBox<?= $sId ?>" title="แก้ไขกะเวลา">
+                                            <i class="fa fa-pen"></i> แก้ไข
+                                        </button>
+                                        <form method="POST" class="d-inline" onsubmit="return confirm('ยืนยันลบ?');">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="hidden" name="delete_shift_id" value="<?= $sId ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-trash"></i></button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <div class="collapse mt-2 pt-2 border-top" id="editShiftBox<?= $sId ?>">
+                                    <form method="POST" class="row g-2 align-items-end">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="update_shift_id" value="<?= $sId ?>">
+                                        <div class="col-md-5">
+                                            <label class="small text-muted">ชื่อกะ</label>
+                                            <input type="text" name="shift_name" class="form-control form-control-sm" value="<?= htmlspecialchars($sName, ENT_QUOTES, 'UTF-8') ?>" required>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="small text-muted">เข้างาน</label>
+                                            <input type="time" name="start_time" class="form-control form-control-sm" value="<?= htmlspecialchars($sStart, ENT_QUOTES, 'UTF-8') ?>" required>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="small text-muted">เลิกงาน</label>
+                                            <input type="time" name="end_time" class="form-control form-control-sm" value="<?= htmlspecialchars($sEnd, ENT_QUOTES, 'UTF-8') ?>" required>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">บันทึก</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. ระบบรายงาน -->
+    <div class="tab-pane fade <?= $activeTab === 'report-panel' ? 'show active' : '' ?>" id="report-panel">
+        <div class="card p-4 shadow-sm border-0 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="fa fa-file-excel text-success me-2"></i>ระบบรายงานและส่งออกข้อมูล (Reports &amp; Google Drive Export)</h5>
+                    <p class="text-muted small mb-0">เลือกประเภทรายงานและตัวกรองตามข้อมูลระบบ เพื่อแสดงผลบนหน้าจอ ดาวน์โหลด CSV หรือส่งเข้า Google Drive</p>
+                </div>
+                <div>
+                    <span class="badge bg-<?= $hasGoogleDriveSa ? 'success' : 'secondary' ?> p-2">
+                        <i class="fa-brands fa-google-drive me-1"></i>
+                        <?= $hasGoogleDriveSa ? 'เชื่อมต่อ Google Drive API พร้อมใช้งาน' : 'ยังไม่ตั้งค่า Google Drive API' ?>
+                    </span>
+                </div>
+            </div>
+
+            <form action="index.php" method="GET" class="row g-3 mt-1 bg-light p-4 rounded border">
+                <input type="hidden" name="tab" value="report-panel">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-dark">ประเภทรายงานที่ต้องการดึงข้อมูล</label>
+                    <select name="type" class="form-select form-select-sm" required>
+                        <option value="time_logs" <?= ($report_type === '' || $report_type === 'time_logs') ? 'selected' : '' ?>>1. รายงานประวัติการลงเวลา (Time Logs Detail)</option>
+                        <option value="attendance_summary" <?= $report_type === 'attendance_summary' ? 'selected' : '' ?>>2. รายงานสรุปการเข้างาน / มาสาย / ออกก่อน</option>
+                        <option value="leave_requests" <?= $report_type === 'leave_requests' ? 'selected' : '' ?>>3. รายงานการลารายละเอียด (Leave Requests)</option>
+                        <option value="leave_balance" <?= $report_type === 'leave_balance' ? 'selected' : '' ?>>4. รายงานสรุปวันลาคงเหลือรายบุคคล (Leave Balance)</option>
+                        <option value="employee_master" <?= $report_type === 'employee_master' ? 'selected' : '' ?>>5. รายงานทะเบียนข้อมูลพนักงาน (Employee Master)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-secondary">ตั้งแต่วันที่</label>
+                    <input type="date" name="start_date" class="form-control form-control-sm" value="<?= htmlspecialchars($start_date, ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small text-secondary">ถึงวันที่</label>
+                    <input type="date" name="end_date" class="form-control form-control-sm" value="<?= htmlspecialchars($end_date, ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">สาขา (Branch)</label>
+                    <?php if (!empty($branchScope['all_branches'])): ?>
+                        <select name="branch" class="form-select form-select-sm">
+                            <option value="">-- ทุกสาขา --</option>
+                            <?php foreach ($branch_locs as $bl):
+                                $bName = (string)($bl['branch_name'] ?? '');
+                            ?>
+                                <option value="<?= htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') ?>" <?= $filter_branch === $bName ? 'selected' : '' ?>><?= htmlspecialchars($bName, ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php else: ?>
+                        <input type="text" class="form-control form-control-sm" value="<?= htmlspecialchars((string)($branchScope['branch'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" readonly>
+                    <?php endif; ?>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">แผนก (Department)</label>
+                    <select name="department" class="form-select form-select-sm">
+                        <option value="">-- ทุกแผนก --</option>
+                        <?php foreach ($departments as $d):
+                            $dName = (string)($d['department_name'] ?? $d['name'] ?? '');
+                        ?>
+                            <option value="<?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?>" <?= $filter_dept === $dName ? 'selected' : '' ?>><?= htmlspecialchars($dName, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">สิทธิ์ใช้งาน (Role)</label>
+                    <select name="role" class="form-select form-select-sm">
+                        <option value="">-- ทุก Role --</option>
+                        <option value="employee" <?= strcasecmp($filter_role, 'employee') === 0 ? 'selected' : '' ?>>Employee</option>
+                        <option value="supervisor" <?= strcasecmp($filter_role, 'supervisor') === 0 ? 'selected' : '' ?>>Supervisor / HR Staff</option>
+                        <option value="branch_manager" <?= strcasecmp($filter_role, 'branch_manager') === 0 ? 'selected' : '' ?>>Branch Manager</option>
+                        <option value="hr_admin" <?= strcasecmp($filter_role, 'hr_admin') === 0 ? 'selected' : '' ?>>Company / HR Admin</option>
+                        <option value="super_admin" <?= strcasecmp($filter_role, 'super_admin') === 0 ? 'selected' : '' ?>>Super Admin</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">พนักงานรายบุคคล</label>
+                    <select name="employee_id" class="form-select form-select-sm">
+                        <option value="">-- พนักงานทุกคน --</option>
+                        <?php foreach ($employees as $empOpt):
+                            $uLine = (string)($empOpt['line_user_id'] ?? '');
+                            if ($uLine === '') {
+                                continue;
+                            }
+                        ?>
+                            <option value="<?= htmlspecialchars($uLine, ENT_QUOTES, 'UTF-8') ?>" <?= $filter_user === $uLine ? 'selected' : '' ?>>
+                                <?= htmlspecialchars((string)$empOpt['full_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string)($empOpt['branch'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="col-12 d-flex flex-wrap justify-content-end gap-2 mt-4 border-top pt-3">
+                    <button type="submit" class="btn btn-sm btn-primary px-4 fw-bold shadow-sm">
+                        <i class="fa fa-search me-1"></i> ดึงข้อมูลรายงาน
+                    </button>
+                    <button type="submit" name="download" value="csv" class="btn btn-sm btn-success px-4 fw-bold shadow-sm">
+                        <i class="fa fa-file-csv me-1"></i> ดาวน์โหลดไฟล์ CSV
+                    </button>
+                </div>
+            </form>
+
+            <form method="POST" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="export_google_drive" value="1">
+                <input type="hidden" name="report_type" value="<?= htmlspecialchars($report_type !== '' ? $report_type : 'time_logs', ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="start_date" value="<?= htmlspecialchars($start_date, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="end_date" value="<?= htmlspecialchars($end_date, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="branch" value="<?= htmlspecialchars($filter_branch, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="department" value="<?= htmlspecialchars($filter_dept, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="role" value="<?= htmlspecialchars($filter_role, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="employee_id" value="<?= htmlspecialchars($filter_user, ENT_QUOTES, 'UTF-8') ?>">
+
+                <div class="small text-muted">
+                    <?php if ($hasGoogleDriveSa): ?>
+                        พร้อมอัปโหลดเข้า Google Drive โดยบัญชีบริการ: <code><?= htmlspecialchars($googleSaEmail, ENT_QUOTES, 'UTF-8') ?></code>
+                    <?php else: ?>
+                        ต้องการส่งเข้า Google Drive อัตโนมัติ? ตั้งค่า Service Account JSON ได้ที่ <a href="#sec-gdrive" onclick="document.getElementById('settings-tab').click();">แท็บตั้งค่าระบบกลาง</a>
+                    <?php endif; ?>
+                </div>
+                <button type="submit" class="btn btn-sm btn-outline-primary fw-bold" <?= $hasGoogleDriveSa ? '' : 'disabled' ?>>
+                    <i class="fa-brands fa-google-drive me-1"></i> ส่งออกไปยัง Google Drive ทันที
+                </button>
+            </form>
+        </div>
+
+        <?php if ($reportDataset !== null): ?>
+        <div class="card border-0 shadow-sm mb-4" id="printableReportArea">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 text-dark fw-bold">
+                    <i class="fa fa-table text-success"></i>
+                    <?= htmlspecialchars((string)($reportDataset['title'] ?? 'รายงาน'), ENT_QUOTES, 'UTF-8') ?>
+                    <span class="text-muted small">(<?= count($reportDataset['rows'] ?? []) ?> รายการ)</span>
+                </h5>
+                <div class="no-print">
+                    <button onclick="window.print()" class="btn btn-dark btn-sm fw-bold">
+                        <i class="fa fa-print"></i> พิมพ์ / บันทึก PDF
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover mb-0 align-middle text-center">
+                        <thead class="table-dark">
+                            <tr>
+                                <?php foreach (($reportDataset['headers'] ?? []) as $th): ?>
+                                    <th><?= htmlspecialchars((string)$th, ENT_QUOTES, 'UTF-8') ?></th>
+                                <?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($reportDataset['rows'])): ?>
+                                <tr>
+                                    <td colspan="<?= max(1, count($reportDataset['headers'] ?? [])) ?>" class="py-4 text-muted">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td>
+                                </tr>
+                            <?php else: foreach ($reportDataset['rows'] as $row): ?>
+                                <tr>
+                                    <?php foreach ($row as $cell): ?>
+                                        <td><?= htmlspecialchars((string)$cell, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- 9. ตั้งค่าระบบกลาง & กฎ GPS + Google Drive API -->
+    <div class="tab-pane fade <?= $activeTab === 'settings-panel' ? 'show active' : '' ?>" id="settings-panel">
+        <form method="POST" id="centralizedSettingsForm">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+
+            <div class="row g-4">
+                <div class="col-lg-3">
+                    <div class="card border-0 p-3 sticky-top" style="top: 1rem;">
+                        <div class="fw-bold mb-2 text-dark"><i class="fa fa-sliders me-1"></i> หมวดหมู่การตั้งค่า</div>
+                        <input type="text" id="settingsSearchInput" class="form-control form-control-sm mb-3" placeholder="ค้นหาหัวข้อการตั้งค่า...">
+                        <div class="list-group list-group-flush settings-nav" id="settingsCategoryList">
+                            <a href="#sec-org" class="list-group-item list-group-item-action active" data-sec="sec-org">1. องค์กรและเวลาทำงาน</a>
+                            <a href="#sec-timeclock" class="list-group-item list-group-item-action" data-sec="sec-timeclock">2. ช่องทางการลงเวลา</a>
+                            <a href="#sec-gps" class="list-group-item list-group-item-action" data-sec="sec-gps">3. GPS, รัศมี &amp; Anti Fake GPS</a>
+                            <a href="#sec-line" class="list-group-item list-group-item-action" data-sec="sec-line">4. LINE Integration</a>
+                            <a href="#sec-gdrive" class="list-group-item list-group-item-action" data-sec="sec-gdrive">5. Google Drive API Export</a>
+                            <a href="#sec-audit" class="list-group-item list-group-item-action" data-sec="sec-audit">6. ประวัติการแก้ไขตั้งค่า</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-9">
+
+                    <div class="card border-0 p-4 mb-4 setting-section" id="sec-org">
+                        <h5 class="fw-bold mb-3"><i class="fa fa-building text-primary me-2"></i> 1. ตั้งค่าองค์กรและเวลาทำงานมาตรฐาน</h5>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">ชื่อองค์กร / บริษัท</label>
+                                <input type="text" name="settings[company_name]" class="form-control" value="<?= htmlspecialchars($settings_data['company_name'] ?? 'บริษัท ของเรา จำกัด', ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold">เวลาเริ่มงานมาตรฐาน</label>
+                                <input type="time" name="settings[work_start_time]" class="form-control" value="<?= htmlspecialchars(substr((string)($settings_data['work_start_time'] ?? '08:30'), 0, 5), ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold">เวลาเลิกงานมาตรฐาน</label>
+                                <input type="time" name="settings[work_end_time]" class="form-control" value="<?= htmlspecialchars(substr((string)($settings_data['work_end_time'] ?? '17:30'), 0, 5), ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 p-4 mb-4 setting-section" id="sec-timeclock">
+                        <h5 class="fw-bold mb-2"><i class="fa fa-mobile-screen-button text-success me-2"></i> 2. นโยบายช่องทางการลงเวลา (Timeclock Channel Policy)</h5>
+                        <div class="row g-3 mt-1">
+                            <div class="col-md-6">
+                                <div class="p-3 rounded border bg-light h-100">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="settings[require_line_app_timeclock]" value="1" id="requireLineAppSwitch" <?= $reqLineApp ? 'checked' : '' ?>>
+                                        <label class="form-check-label fw-bold text-danger" for="requireLineAppSwitch">
+                                            🔒 บังคับลงเวลาเฉพาะในแอป LINE / LIFF
+                                        </label>
+                                    </div>
+                                    <div class="form-text mt-2">
+                                        บล็อกการลงเวลาจากเบราว์เซอร์ทั่วไป และกำหนดให้เปิดผ่านแอป LINE / LIFF เท่านั้น
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="p-3 rounded border bg-light h-100">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="settings[allow_browser_timeclock]" value="1" id="allowBrowserSwitch" <?= $allowBrowserTc ? 'checked' : '' ?> <?= $reqLineApp ? 'disabled' : '' ?>>
+                                        <label class="form-check-label fw-bold" for="allowBrowserSwitch">
+                                            🌐 อนุญาตให้ลงเวลาผ่านเบราว์เซอร์ทั่วไปได้
+                                        </label>
+                                    </div>
+                                    <div class="form-text mt-2">
+                                        จำกัดจำนวนครั้งบันทึกเวลาต่อวัน:
+                                        <input type="number" name="settings[max_daily_timeclock_logs]" class="form-control form-control-sm d-inline-block w-auto ms-1" min="1" max="50" value="<?= htmlspecialchars($settings_data['max_daily_timeclock_logs'] ?? '8', ENT_QUOTES, 'UTF-8') ?>"> ครั้ง/วัน
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 p-4 mb-4 setting-section" id="sec-gps">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0"><i class="fa fa-location-crosshairs text-danger me-2"></i> 3. การตั้งค่า GPS, รัศมี Geofence และ Anti Fake GPS</h5>
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="document.getElementById('location-tab').click();">
+                                <i class="fa fa-map-marker-alt me-1"></i> จัดการพิกัดรายสาขา
+                            </button>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-check form-switch mt-2">
+                                    <input class="form-check-input" type="checkbox" name="settings[enforce_gps]" value="1" id="gpsSwitch" <?= (($settings_data['enforce_gps'] ?? '1') === '1') ? 'checked' : '' ?>>
+                                    <label class="form-check-label fw-bold" for="gpsSwitch">บังคับตรวจสอบพิกัด GPS ก่อนลงเวลา</label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check form-switch mt-2">
+                                    <input class="form-check-input" type="checkbox" name="settings[anti_fake_gps_enabled]" value="1" id="antiFakeGpsSwitch" <?= (($settings_data['anti_fake_gps_enabled'] ?? '1') === '1') ? 'checked' : '' ?>>
+                                    <label class="form-check-label fw-bold text-primary" for="antiFakeGpsSwitch">เปิดระบบตรวจจับความผิดปกติของพิกัด (Anti Fake GPS)</label>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold">รัศมีทำการ GPS มาตรฐาน (เมตร)</label>
+                                <input type="number" name="settings[gps_radius_meters]" class="form-control" min="10" max="100000" value="<?= htmlspecialchars($settings_data['gps_radius_meters'] ?? '100', ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold">ค่าความคลาดเคลื่อน GPS สูงสุด (เมตร)</label>
+                                <input type="number" name="settings[gps_max_accuracy_meters]" class="form-control" min="5" max="5000" value="<?= htmlspecialchars($settings_data['gps_max_accuracy_meters'] ?? '100', ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-bold">ความเร็วเดินทางสูงสุด (กม./ชม.)</label>
+                                <input type="number" name="settings[max_travel_speed_kmh]" class="form-control" min="10" max="1000" value="<?= htmlspecialchars($settings_data['max_travel_speed_kmh'] ?? '140', ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">พิกัดสำรองกลาง — Latitude</label>
+                                <input type="text" name="settings[gps_lat]" class="form-control" value="<?= htmlspecialchars($settings_data['gps_lat'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="เช่น 15.8043358">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">พิกัดสำรองกลาง — Longitude</label>
+                                <input type="text" name="settings[gps_lng]" class="form-control" value="<?= htmlspecialchars($settings_data['gps_lng'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="เช่น 104.1506568">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 p-4 mb-4 setting-section" id="sec-line">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="fw-bold mb-0"><i class="fa-brands fa-line text-success me-2"></i> 4. การตั้งค่า LINE Integration (ปกปิดค่าลับ)</h5>
+                            <span class="badge bg-<?= ($hasLineToken && $hasLineSecret) ? 'success' : 'warning text-dark' ?>">
+                                <?= ($hasLineToken && $hasLineSecret) ? '● เชื่อมต่อ Credentials แล้ว' : '● ตรวจสอบ Credentials' ?>
+                            </span>
+                        </div>
+                        <p class="text-muted small mb-3">
+                            หากต้องการคงค่าเดิมให้ <strong>เว้นว่างช่อง Token / Secret</strong> ไว้แล้วกดบันทึก
+                        </p>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">LINE LIFF ID</label>
+                                <input type="text" name="settings[line_liff_id]" class="form-control" value="<?= htmlspecialchars($settings_data['line_liff_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="ระบุ LIFF ID (ถ้ามี)">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">อายุโทเคนเข้าสู่ระบบ (นาที)</label>
+                                <input type="number" name="settings[token_ttl_minutes]" class="form-control" min="1" max="1440" value="<?= htmlspecialchars($settings_data['token_ttl_minutes'] ?? '15', ENT_QUOTES, 'UTF-8') ?>">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">LINE Channel Access Token</label>
+                                <input type="password" name="settings[line_access_token]" class="form-control" value="" placeholder="เว้นว่างไว้หากต้องการใช้ค่าเดิม" autocomplete="new-password">
+                                <div class="form-text">
+                                    ค่าปัจจุบัน: <span class="badge bg-light text-dark border secret-badge"><?= htmlspecialchars(maskSecretValue($settings_data['line_access_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">LINE Channel Secret</label>
+                                <input type="password" name="settings[line_channel_secret]" class="form-control" value="" placeholder="เว้นว่างไว้หากต้องการใช้ค่าเดิม" autocomplete="new-password">
+                                <div class="form-text">
+                                    ค่าปัจจุบัน: <span class="badge bg-light text-dark border secret-badge"><?= htmlspecialchars(maskSecretValue($settings_data['line_channel_secret'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 p-4 mb-4 setting-section" id="sec-gdrive">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="fw-bold mb-0"><i class="fa-brands fa-google-drive text-primary me-2"></i> 5. เชื่อมต่อ Google Drive API (ส่งออกรายงานอัตโนมัติ)</h5>
+                            <span class="badge bg-<?= $hasGoogleDriveSa ? 'success' : 'secondary' ?>">
+                                <?= $hasGoogleDriveSa ? '● เชื่อมต่อแล้ว' : '● ยังไม่ได้ตั้งค่า' ?>
+                            </span>
+                        </div>
+                        <p class="text-muted small mb-3">
+                            วางเนื้อหาไฟล์ JSON ของ <strong>Google Cloud Service Account</strong> และแชร์โฟลเดอร์ปลายทางใน Google Drive ให้กับอีเมล Service Account (สิทธิ์ Editor)
+                        </p>
+
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label fw-bold">Google Drive Folder ID (รหัสโฟลเดอร์ปลายทาง)</label>
+                                <input type="text" name="settings[google_drive_folder_id]" class="form-control" value="<?= htmlspecialchars($settings_data['google_drive_folder_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="เช่น 1A2B3C4D5E6F7G8H9I0J (คัดลอกจากท้าย URL ของโฟลเดอร์ Google Drive)">
+                            </div>
+
+                            <div class="col-md-12">
+                                <label class="form-label fw-bold">Google Service Account JSON (Key File)</label>
+                                <textarea name="settings[google_drive_service_account_json]" class="form-control font-monospace small" rows="3" placeholder='{"type": "service_account", "project_id": "...", "private_key": "...", "client_email": "..."} (เว้นว่างไว้หากต้องการใช้ค่าเดิม)'></textarea>
+                                <div class="form-text">
+                                    <?php if ($hasGoogleDriveSa): ?>
+                                        สถานะปัจจุบัน: <span class="badge bg-success-subtle text-success border">บันทึก Service Account ไว้แล้ว (<?= htmlspecialchars($googleSaEmail, ENT_QUOTES, 'UTF-8') ?>)</span>
+                                    <?php else: ?>
+                                        สถานะปัจจุบัน: <span class="badge bg-light text-dark border">ยังไม่ได้ตั้งค่า</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-end mb-4">
+                        <button type="submit" name="save_settings" class="btn btn-success px-5 py-2 fw-bold shadow-sm">
+                            <i class="fa fa-save me-1"></i> บันทึกการตั้งค่าระบบทั้งหมด
+                        </button>
+                    </div>
+
+                    <div class="card border-0 p-4 setting-section" id="sec-audit">
+                        <h5 class="fw-bold mb-3"><i class="fa fa-clock-rotate-left text-secondary me-2"></i> 6. ประวัติการแก้ไขการตั้งค่าล่าสุด (Settings Audit History)</h5>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>วัน-เวลา</th>
+                                        <th>ผู้แก้ไข</th>
+                                        <th>หัวข้อตั้งค่า</th>
+                                        <th>ค่าเดิม</th>
+                                        <th>ค่าใหม่</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (empty($settings_audit_logs)): ?>
+                                        <tr><td colspan="5" class="text-center py-3 text-muted">ยังไม่มีประวัติการแก้ไขการตั้งค่า</td></tr>
+                                    <?php else: foreach ($settings_audit_logs as $log): ?>
+                                        <tr>
+                                            <td class="text-nowrap small"><?= htmlspecialchars((string)($log['changed_at'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td class="small"><?= htmlspecialchars((string)($log['changed_by_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><code class="small"><?= htmlspecialchars((string)($log['setting_key'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></code></td>
+                                            <td class="small text-muted"><?= htmlspecialchars((string)($log['old_value'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td class="small fw-semibold text-primary"><?= htmlspecialchars((string)($log['new_value'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                        </tr>
+                                    <?php endforeach; endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </form>
+    </div>
+    <?php endif; ?>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+<script>
+let pickerMap = null;
+let pickerMarker = null;
+let pickerCircle = null;
+
+function initBranchPickerMap() {
+    const mapContainer = document.getElementById('branchPickerMap');
+    if (!mapContainer || typeof L === 'undefined') return;
+    if (pickerMap !== null) {
+        setTimeout(() => pickerMap.invalidateSize(), 150);
+        return;
+    }
+
+    const latVal = parseFloat(document.getElementById('addBranchLat')?.value) || 15.8043358;
+    const lngVal = parseFloat(document.getElementById('addBranchLng')?.value) || 104.1506568;
+    const radVal = parseInt(document.getElementById('addBranchRadius')?.value, 10) || 100;
+
+    pickerMap = L.map('branchPickerMap').setView([latVal, lngVal], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(pickerMap);
+
+    pickerMarker = L.marker([latVal, lngVal], { draggable: true }).addTo(pickerMap);
+    pickerCircle = L.circle([latVal, lngVal], {
+        color: '#0d6efd',
+        fillColor: '#0d6efd',
+        fillOpacity: 0.18,
+        radius: radVal
+    }).addTo(pickerMap);
+
+    pickerMap.on('click', function(e) {
+        const latEl = document.getElementById('addBranchLat');
+        const lngEl = document.getElementById('addBranchLng');
+        if (latEl) latEl.value = e.latlng.lat.toFixed(7);
+        if (lngEl) lngEl.value = e.latlng.lng.toFixed(7);
+        focusPickerOn(e.latlng.lat, e.latlng.lng, radVal);
+    });
+
+    pickerMarker.on('dragend', function() {
+        const pos = pickerMarker.getLatLng();
+        const latEl = document.getElementById('addBranchLat');
+        const lngEl = document.getElementById('addBranchLng');
+        if (latEl) latEl.value = pos.lat.toFixed(7);
+        if (lngEl) lngEl.value = pos.lng.toFixed(7);
+        focusPickerOn(pos.lat, pos.lng, radVal);
+    });
+}
+
+function focusPickerOn(lat, lng, radiusMeters = null) {
+    initBranchPickerMap();
+    if (!pickerMap || !pickerMarker || !pickerCircle) return;
+    const fLat = parseFloat(lat);
+    const fLng = parseFloat(lng);
+    if (isNaN(fLat) || isNaN(fLng)) return;
+
+    const rad = radiusMeters !== null
+        ? parseInt(radiusMeters, 10)
+        : (parseInt(document.getElementById('addBranchRadius')?.value, 10) || 100);
+
+    pickerMarker.setLatLng([fLat, fLng]);
+    pickerCircle.setLatLng([fLat, fLng]);
+    pickerCircle.setRadius(Math.max(10, rad));
+    pickerMap.setView([fLat, fLng], 16);
+    setTimeout(() => pickerMap.invalidateSize(), 150);
+}
+
+function syncPickerFromInputs() {
+    const lat = parseFloat(document.getElementById('addBranchLat')?.value);
+    const lng = parseFloat(document.getElementById('addBranchLng')?.value);
+    const rad = parseInt(document.getElementById('addBranchRadius')?.value, 10) || 100;
+    if (!isNaN(lat) && !isNaN(lng)) {
+        focusPickerOn(lat, lng, rad);
+    }
+}
+
+function parseMapsUrlToInputs(rawText, latInputId, lngInputId, statusId, syncPicker = false) {
+    const text = (rawText || '').trim();
+    const statusEl = document.getElementById(statusId);
+    if (!text) return;
+
+    let lat = null;
+    let lng = null;
+
+    const plainMatch = text.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+    const pinMatch   = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    const atMatch    = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    const queryMatch = text.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+
+    if (plainMatch) {
+        lat = plainMatch[1]; lng = plainMatch[2];
+    } else if (pinMatch) {
+        lat = pinMatch[1]; lng = pinMatch[2];
+    } else if (atMatch) {
+        lat = atMatch[1]; lng = atMatch[2];
+    } else if (queryMatch) {
+        lat = queryMatch[1]; lng = queryMatch[2];
+    }
+
+    if (lat && lng) {
+        const latEl = document.getElementById(latInputId);
+        const lngEl = document.getElementById(lngInputId);
+        if (latEl) latEl.value = parseFloat(lat).toFixed(7);
+        if (lngEl) lngEl.value = parseFloat(lng).toFixed(7);
+        if (statusEl) {
+            statusEl.className = 'text-success fw-semibold';
+            statusEl.textContent = `ดึงพิกัดจาก Google Maps สำเร็จ: ${parseFloat(lat).toFixed(6)}, ${parseFloat(lng).toFixed(6)}`;
+        }
+        if (syncPicker) {
+            focusPickerOn(parseFloat(lat), parseFloat(lng));
+        }
+    } else if (text.includes('maps.app.goo.gl') || text.includes('goo.gl/maps')) {
+        if (statusEl) {
+            statusEl.className = 'text-warning fw-semibold';
+            statusEl.textContent = 'เป็นลิงก์ย่อ กรุณาเปิดลิงก์ในเบราว์เซอร์แล้วคัดลอก URL เต็ม หรือคัดลอกตัวเลขพิกัด lat, lng มาวาง';
+        }
+    }
+}
+
+function detectCurrentGps(latInputId, lngInputId, statusId, syncPicker = false) {
+    const latEl = document.getElementById(latInputId);
+    const lngEl = document.getElementById(lngInputId);
+    const statusEl = document.getElementById(statusId);
+    if (!navigator.geolocation) {
+        if (statusEl) statusEl.textContent = 'เบราว์เซอร์นี้ไม่รองรับการดึงพิกัด GPS';
+        return;
+    }
+    if (statusEl) {
+        statusEl.className = 'text-muted';
+        statusEl.textContent = 'กำลังค้นหาตำแหน่ง GPS ปัจจุบัน...';
+    }
+    navigator.geolocation.getCurrentPosition(
+        function(pos) {
+            const fLat = pos.coords.latitude.toFixed(7);
+            const fLng = pos.coords.longitude.toFixed(7);
+            if (latEl) latEl.value = fLat;
+            if (lngEl) lngEl.value = fLng;
+            if (statusEl) {
+                statusEl.className = 'text-success fw-semibold';
+                statusEl.textContent = `ดึงพิกัดสำเร็จ (ความคลาดเคลื่อนประมาณ ${Math.round(pos.coords.accuracy)} เมตร)`;
+            }
+            if (syncPicker) {
+                focusPickerOn(parseFloat(fLat), parseFloat(fLng));
+            }
+        },
+        function(err) {
+            if (statusEl) {
+                statusEl.className = 'text-danger';
+                statusEl.textContent = 'ไม่สามารถดึงพิกัดได้: ' + err.message + ' (กรุณาเปิด Location / GPS)';
+            }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+}
+
+function addEmpCaseRule(empId) {
+    const box = document.getElementById('caseRulesBox' + empId);
+    if (!box) return;
+    const idx = box.querySelectorAll('.case-rule-item').length + Math.floor(Math.random() * 1000);
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center mb-1 case-rule-item';
+    row.innerHTML = `
+        <div class="col-12 col-md-3">
+            <select name="case_rules[${idx}][rule_code]" class="form-select form-select-sm">
+                <option value="">-- เงื่อนไขรายเคส --</option>
+                <option value="grace_minutes_override">อนุโลมสายพิเศษ (นาที)</option>
+                <option value="dedup_minutes_override">กันสแกนซ้ำ (นาที)</option>
+                <option value="gps_strict_scheduled_branch">ตรวจ GPS เฉพาะสาขาลงกะ (1/0)</option>
+                <option value="attendance_source_priority">ลำดับเวลา (scanner_first/online_first)</option>
+                <option value="custom_case_note">หมายเหตุพิเศษ</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2"><input type="text" name="case_rules[${idx}][rule_value]" class="form-control form-control-sm" placeholder="ค่า"></div>
+        <div class="col-6 col-md-2"><input type="date" name="case_rules[${idx}][effective_from]" class="form-control form-control-sm"></div>
+        <div class="col-6 col-md-2"><input type="date" name="case_rules[${idx}][effective_to]" class="form-control form-control-sm"></div>
+        <div class="col-6 col-md-2"><input type="text" name="case_rules[${idx}][remark]" class="form-control form-control-sm" placeholder="หมายเหตุ"></div>
+        <div class="col-12 col-md-1 d-flex align-items-center justify-content-end gap-2">
+            <input type="checkbox" class="form-check-input mt-0" name="case_rules[${idx}][is_active]" value="1" checked>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeEmpCaseRule(this)">&times;</button>
+        </div>
+    `;
+    box.appendChild(row);
+}
+
+function removeEmpCaseRule(btn) {
+    const row = btn.closest('.case-rule-item');
+    const box = row ? row.parentElement : null;
+    if (!row || !box) return;
+    if (box.querySelectorAll('.case-rule-item').length > 1) {
+        row.remove();
+    } else {
+        row.querySelectorAll('input, select').forEach(el => {
+            if (el.type === 'checkbox') el.checked = true;
+            else el.value = '';
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    initBranchPickerMap();
+
+    const locTabBtn = document.getElementById('location-tab');
+    if (locTabBtn) {
+        locTabBtn.addEventListener('shown.bs.tab', function() {
+            initBranchPickerMap();
+        });
+    }
+
+    const searchInput = document.getElementById('searchEmpInput');
+    const filterDept = document.getElementById('filterDeptSelect');
+    const empItems = document.querySelectorAll('.emp-item');
+    const empCountBadge = document.getElementById('empCountBadge');
+
+    function filterEmployees() {
+        if (!searchInput || !filterDept) return;
+        const query = searchInput.value.toLowerCase().trim();
+        const selectedDept = filterDept.value.toLowerCase().trim();
+        let visibleCount = 0;
+
+        empItems.forEach(item => {
+            const textContent = item.textContent.toLowerCase();
+            const itemDept = (item.getAttribute('data-dept') || '').toLowerCase();
+            const matchesSearch = textContent.includes(query);
+            const matchesDept = selectedDept === '' || itemDept === selectedDept;
+
+            if (matchesSearch && matchesDept) {
+                item.style.display = '';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+            }
+        });
+        if (empCountBadge) empCountBadge.textContent = `แสดง ${visibleCount} / ${empItems.length} คน`;
+    }
+
+    if (searchInput) searchInput.addEventListener('input', filterEmployees);
+    if (filterDept) filterDept.addEventListener('change', filterEmployees);
+
+    const reqLineSwitch = document.getElementById('requireLineAppSwitch');
+    const allowBrowserSwitch = document.getElementById('allowBrowserSwitch');
+    function syncChannelSwitches() {
+        if (!reqLineSwitch || !allowBrowserSwitch) return;
+        if (reqLineSwitch.checked) {
+            allowBrowserSwitch.checked = false;
+            allowBrowserSwitch.disabled = true;
+        } else {
+            allowBrowserSwitch.disabled = false;
+        }
+    }
+    if (reqLineSwitch && allowBrowserSwitch) {
+        syncChannelSwitches();
+        reqLineSwitch.addEventListener('change', syncChannelSwitches);
+    }
+
+    const settingsSearch = document.getElementById('settingsSearchInput');
+    const settingSections = document.querySelectorAll('.setting-section');
+    if (settingsSearch) {
+        settingsSearch.addEventListener('input', function() {
+            const q = this.value.toLowerCase().trim();
+            settingSections.forEach(sec => {
+                const match = q === '' || sec.textContent.toLowerCase().includes(q);
+                sec.style.display = match ? '' : 'none';
+            });
+        });
+    }
+
+    const catLinks = document.querySelectorAll('#settingsCategoryList .list-group-item');
+    catLinks.forEach(link => {
+        link.addEventListener('click', function() {
+            catLinks.forEach(l => l.classList.remove('active'));
+            this.classList.add('active');
+        });
+    });
+});
+/* เพิ่มในไฟล์ style.css หรือ <style> ของหน้าลงเวลา */
+.timeclock-btn {
+    min-height: 54px;
+    line-height: 1.25;
+    padding: 8px 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+}
+</script>
+</body>
+</html>

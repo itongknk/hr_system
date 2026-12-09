@@ -1,0 +1,205 @@
+<?php
+require_once __DIR__ . '/../config/config.php';
+
+if (!isset($pdo) && isset($conn)) {
+    $pdo = $conn;
+}
+
+$msg = '';
+
+// ==========================================
+// ฟังก์ชันสำหรับส่ง LINE Messaging API (ป้องกัน Network Timeout)
+// ==========================================
+function sendLinePushNotification($toLineUserId, $messageText) {
+    $channelAccessToken = 'YOUR_LINE_CHANNEL_ACCESS_TOKEN'; // 💡 ใส่ Channel Access Token ของคุณ
+
+    if (empty($toLineUserId) || empty($channelAccessToken) || $channelAccessToken === 'YOUR_LINE_CHANNEL_ACCESS_TOKEN') {
+        return false; 
+    }
+
+    $url = 'https://api.line.me/v2/bot/message/push';
+    $data = [
+        'to' => $toLineUserId,
+        'messages' => [
+            [
+                'type' => 'text',
+                'text' => $messageText
+            ]
+        ]
+    ];
+
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/json',
+        'Authorization: Bearer ' . $channelAccessToken
+    ]);
+    
+    // 🛡️ ป้องกันระบบค้าง (Timeout 3 วินาที)
+    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+
+    $result = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    return ($httpCode === 200);
+}
+
+// ประมวลผลการอนุมัติ 2 ขั้นตอน
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
+    $leaveId = intval($_POST['leave_id']);
+    $role    = $_POST['approver_role']; // 'manager' หรือ 'hr'
+    $approverName = $_POST['approver_name'] ?? 'Admin System';
+
+    // ดึงข้อมูลคำขอลาปัจจุบัน
+    $stmt = $pdo->prepare("SELECT * FROM leave_requests WHERE id = ?");
+    $stmt->execute([$leaveId]);
+    $leave = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($leave && $leave['is_locked'] == 0) { // ต้องยังไม่ถูกล็อก
+        $employeeLineId = $leave['line_user_id'];
+        $leaveType = $leave['leave_type'];
+        $startDate = $leave['start_date'];
+        $endDate = $leave['end_date'];
+
+        if ($role === 'manager') {
+            // อนุมัติขั้นที่ 1[cite: 1]
+            $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ?");
+            $upd->execute([$approverName, $leaveId]);
+            $msg = "✔ Manager อนุมัติขั้นที่ 1 เรียบร้อยแล้ว (รอ HR อนุมัติ)";[cite: 1]
+
+            // 📢 ส่ง LINE แจ้งเตือนหาพนักงาน (ผ่านกระบวนการ try-catch ป้องกัน Database Error)
+            try {
+                $lineMessage = "📢 อัปเดตสถานะการลา\n"
+                             . "📋 ประเภท: {$leaveType}\n"
+                             . "📅 ช่วงเวลา: {$startDate} ถึง {$endDate}\n"
+                             . "✅ ขั้นที่ 1: Manager ({$approverName}) อนุมัติแล้ว\n"
+                             . "⏳ สถานะ: รอ HR อนุมัติขั้นสุดท้าย";
+                sendLinePushNotification($employeeLineId, $lineMessage);
+            } catch (Exception $ex) {}
+
+        } elseif ($role === 'hr') {
+            // ตรวจสอบว่า Manager อนุมัติหรือยังก่อนให้ HR อนุมัติ[cite: 1]
+            if ($leave['manager_status'] === 'Approved') {
+                // คำนวณจำนวนวันลา[cite: 1]
+                $d1 = new DateTime($leave['start_date']);
+                $d2 = new DateTime($leave['end_date']);
+                $days = $d1->diff($d2)->days + 1;
+
+                // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)[cite: 1]
+                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', status = 'Approved', is_locked = 1, admin_approved_by = ?, admin_approved_at = NOW() WHERE id = ?");
+                $upd->execute([$approverName, $leaveId]);
+
+                // ตัดโควต้าอัตโนมัติในตาราง employees[cite: 1]
+                if (strpos($leaveType, 'ป่วย') !== false) {
+                    $pdo->prepare("UPDATE employees SET sick_leave_quota = GREATEST(0, sick_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
+                } elseif (strpos($leaveType, 'กิจ') !== false) {
+                    $pdo->prepare("UPDATE employees SET personal_leave_quota = GREATEST(0, personal_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
+                } elseif (strpos($leaveType, 'พักร้อน') !== false) {
+                    $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
+                }
+
+                $msg = "🎉 HR อนุมัติขั้นที่ 2 สำเร็จ! ระบบได้หักโควต้าวันลาและล็อกรายการ (Locked) เรียบร้อยแล้ว";[cite: 1]
+
+                // 📢 ส่ง LINE แจ้งเตือนผลสำเร็จขั้นสุดท้ายให้พนักงาน
+                try {
+                    $lineMessage = "🎉 ผลการพิจารณาใบลา\n"
+                                 . "📋 ประเภท: {$leaveType}\n"
+                                 . "📅 ช่วงเวลา: {$startDate} ถึง {$endDate}\n"
+                                 . "✅ สถานะ: อนุมัติเรียบร้อยแล้ว (HR ดำเนินการล็อกรายการและตัดโควต้าเรียบร้อย)";
+                    sendLinePushNotification($employeeLineId, $lineMessage);
+                } catch (Exception $ex) {}
+
+            } else {
+                $msg = "⚠️ ไม่สามารถอนุมัติได้: ต้องรอให้ Manager อนุมัติขั้นที่ 1 ก่อน";[cite: 1]
+            }
+        }
+    } else {
+        $msg = "🔒 รายการนี้ถูกล็อกแล้ว ไม่สามารถแก้ไขได้";[cite: 1]
+    }
+}
+
+// ดึงคำขอลาทั้งหมด[cite: 1]
+$requests = $pdo->query("SELECT * FROM leave_requests ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+?>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>ระบบอนุมัติใบลา 2 ขั้นตอน</title>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background: #f4f6f9; padding: 20px; }
+        .card { max-width: 900px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #f8f9fa; }
+        .btn-m { background: #ff9900; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+        .btn-hr { background: #28a745; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+        .badge-locked { background: #6c757d; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>🛡️ แผงควบคุมการอนุมัติใบลา 2 ขั้นตอน (Manager ➔ HR)</h2>
+    <?php if ($msg): ?><p style="color: blue; font-weight: bold;"><?= $msg ?></p><?php endif; ?>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>พนักงาน</th>
+                <th>ประเภท</th>
+                <th>วันที่ลา</th>
+                <th>ขั้นที่ 1 (Manager)</th>
+                <th>ขั้นที่ 2 (HR)</th>
+                <th>สถานะการล็อก</th>
+                <th>จัดการอนุมัติ</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($requests as $r): ?>
+                <tr>
+                    <td><?= $r['id'] ?></td>
+                    <td><?= htmlspecialchars($r['line_user_id']) ?></td>
+                    <td><b><?= htmlspecialchars($r['leave_type']) ?></b></td>
+                    <td><?= $r['start_date'] ?> ถึง <?= $r['end_date'] ?></td>
+                    <td><?= $r['manager_status'] === 'Approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
+                    <td><?= $r['hr_status'] === 'Approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
+                    <td>
+                        <?php if ($r['is_locked'] == 1): ?>
+                            <span class="badge-locked">🔒 Locked</span>
+                        <?php else: ?>
+                            <span style="color: green;">🔓 Active</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ($r['is_locked'] == 0): ?>
+                            <?php if ($r['manager_status'] === 'Pending'): ?>
+                                <form method="POST" style="display:inline;">
+                                    <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
+                                    <input type="hidden" name="approver_role" value="manager">
+                                    <input type="hidden" name="approver_name" value="Manager ชื่อผู้ใช้จริง">
+                                    <button type="submit" name="action_approve" class="btn-m">1️⃣ Manager อนุมัติ</button>
+                                </form>
+                            <?php elseif ($r['manager_status'] === 'Approved' && $r['hr_status'] === 'Pending'): ?>
+                                <form method="POST" style="display:inline;">
+                                    <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
+                                    <input type="hidden" name="approver_role" value="hr">
+                                    <input type="hidden" name="approver_name" value="HR ชื่อผู้ใช้จริง">
+                                    <button type="submit" name="action_approve" class="btn-hr">2️⃣ HR อนุมัติ & ล็อก</button>
+                                </form>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            -
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>
