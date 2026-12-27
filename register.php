@@ -284,6 +284,8 @@ try {
 } catch (Throwable $e) {
     error_log('register departments query error: ' . $e->getMessage());
 }
+if (isset($status) && strtolower((string)$status) === 'active') { header('Location: user/timeclock.php'); exit; }
+if (isset($status) && strtolower((string)$status) === 'active') { header('Location: user/timeclock.php'); exit; }
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -341,7 +343,7 @@ try {
                     <div class="bg-warning text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3 shadow-sm" style="width: 70px; height: 70px;">
                         <i class="fa-solid fa-clock-rotate-left fa-2x"></i>
                     </div>
-                    <h4 class="fw-bold mb-2">กำลังรอการอนุมัติสิทธิ์</h4>
+                    <h4 class="fw-bold mb-2"><?php echo (($existing['status'] ?? '') === 'active') ? 'บัญชีได้รับการอนุมัติแล้ว' : 'กำลังรอการอนุมัติสิทธิ์'; ?></h4>
                     <p class="text-muted small mb-4">
                         <?= htmlspecialchars($success_msg !== '' ? $success_msg : 'ข้อมูลของคุณถูกบันทึกเรียบร้อยแล้ว กรุณารอผู้ดูแลระบบตรวจสอบและอนุมัติเข้าใช้งานระบบ', ENT_QUOTES, 'UTF-8') ?>
                     </p>
@@ -444,6 +446,6 @@ try {
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 </body>
 </html>

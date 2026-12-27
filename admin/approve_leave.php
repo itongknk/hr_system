@@ -66,10 +66,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
         $endDate = $leave['end_date'];
 
         if ($role === 'manager') {
-            // อนุมัติขั้นที่ 1[cite: 1]
+            // อนุมัติขั้นที่ 1
             $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ?");
             $upd->execute([$approverName, $leaveId]);
-            $msg = "✔ Manager อนุมัติขั้นที่ 1 เรียบร้อยแล้ว (รอ HR อนุมัติ)";[cite: 1]
+            $msg = "✔ Manager อนุมัติขั้นที่ 1 เรียบร้อยแล้ว (รอ HR อนุมัติ)";
 
             // 📢 ส่ง LINE แจ้งเตือนหาพนักงาน (ผ่านกระบวนการ try-catch ป้องกัน Database Error)
             try {
@@ -82,18 +82,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
             } catch (Exception $ex) {}
 
         } elseif ($role === 'hr') {
-            // ตรวจสอบว่า Manager อนุมัติหรือยังก่อนให้ HR อนุมัติ[cite: 1]
+            // ตรวจสอบว่า Manager อนุมัติหรือยังก่อนให้ HR อนุมัติ
             if ($leave['manager_status'] === 'Approved') {
-                // คำนวณจำนวนวันลา[cite: 1]
+                // คำนวณจำนวนวันลา
                 $d1 = new DateTime($leave['start_date']);
                 $d2 = new DateTime($leave['end_date']);
                 $days = $d1->diff($d2)->days + 1;
 
-                // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)[cite: 1]
+                // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)
                 $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', status = 'Approved', is_locked = 1, admin_approved_by = ?, admin_approved_at = NOW() WHERE id = ?");
                 $upd->execute([$approverName, $leaveId]);
 
-                // ตัดโควต้าอัตโนมัติในตาราง employees[cite: 1]
+                // ตัดโควต้าอัตโนมัติในตาราง employees
                 if (strpos($leaveType, 'ป่วย') !== false) {
                     $pdo->prepare("UPDATE employees SET sick_leave_quota = GREATEST(0, sick_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
                 } elseif (strpos($leaveType, 'กิจ') !== false) {
@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
                     $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
                 }
 
-                $msg = "🎉 HR อนุมัติขั้นที่ 2 สำเร็จ! ระบบได้หักโควต้าวันลาและล็อกรายการ (Locked) เรียบร้อยแล้ว";[cite: 1]
+                $msg = "🎉 HR อนุมัติขั้นที่ 2 สำเร็จ! ระบบได้หักโควต้าวันลาและล็อกรายการ (Locked) เรียบร้อยแล้ว";
 
                 // 📢 ส่ง LINE แจ้งเตือนผลสำเร็จขั้นสุดท้ายให้พนักงาน
                 try {
@@ -114,15 +114,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
                 } catch (Exception $ex) {}
 
             } else {
-                $msg = "⚠️ ไม่สามารถอนุมัติได้: ต้องรอให้ Manager อนุมัติขั้นที่ 1 ก่อน";[cite: 1]
+                $msg = "⚠️ ไม่สามารถอนุมัติได้: ต้องรอให้ Manager อนุมัติขั้นที่ 1 ก่อน";
             }
         }
     } else {
-        $msg = "🔒 รายการนี้ถูกล็อกแล้ว ไม่สามารถแก้ไขได้";[cite: 1]
+        $msg = "🔒 รายการนี้ถูกล็อกแล้ว ไม่สามารถแก้ไขได้";
     }
 }
 
-// ดึงคำขอลาทั้งหมด[cite: 1]
+// ดึงคำขอลาทั้งหมด
 $requests = $pdo->query("SELECT * FROM leave_requests ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>

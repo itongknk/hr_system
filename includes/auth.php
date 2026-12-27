@@ -9,45 +9,63 @@ function hrNormalizeRole(string $role): string
 {
     $key = strtolower(trim($role));
     $map = [
-        'admin'          => 'admin',
-        'superadmin'     => 'admin',
-        'super_admin'    => 'admin',
+        'super_admin'    => 'super_admin',
+        'superadmin'     => 'super_admin',
+        'platform_admin' => 'super_admin',
+        'executive'      => 'executive',
+        'org_admin'      => 'org_admin',
+        'admin'          => 'org_admin',
+        'tenant_admin'   => 'org_admin',
         'hr'             => 'hr',
         'hr_admin'       => 'hr',
         'manager'        => 'manager',
-        'branch_manager' => 'manager',
+        'branch_manager' => 'branch_manager',
         'supervisor'     => 'manager',
-        'staff'          => 'manager',
         'employee'       => 'employee',
+        'staff'          => 'employee',
     ];
     return $map[$key] ?? 'employee';
 }
 
+function hrRoleRank(string $role): int
+{
+    return match (hrNormalizeRole($role)) {
+        'super_admin' => 6,
+        'executive'   => 5,
+        'org_admin'   => 4,
+        'hr'          => 3,
+        'branch_manager' => 2,
+        'manager'     => 2,
+        default       => 1,
+    };
+}
+
 function hrGetCurrentUser(PDO $pdo): ?array
 {
-    $lineId = trim((string)($_SESSION['line_user_id'] ?? $_SESSION['user_id'] ?? ''));
-    $empId  = (int)($_SESSION['employee_id'] ?? 0);
+    $empId = trim((string)($_SESSION['employee_id'] ?? ''));
+    $orgId = trim((string)($_SESSION['organization_id'] ?? ''));
+    $lineId = trim((string)($_SESSION['line_user_id'] ?? ''));
 
-    if ($lineId === '' && $empId <= 0) {
-        return null;
-    }
-
-    if ($lineId !== '') {
-        $stmt = $pdo->prepare('SELECT * FROM employees WHERE line_user_id = :uid LIMIT 1');
-        $stmt->execute([':uid' => $lineId]);
+    if ($empId !== '') {
+        $sql = 'SELECT * FROM employees WHERE id = :id LIMIT 1';
+        $params = [':id' => $empId];
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
-            $row['role'] = hrNormalizeRole((string)($row['role'] ?? 'employee'));
+            $row['role'] = hrNormalizeRole((string)($row['role_code'] ?? $row['role'] ?? 'employee'));
             return $row;
         }
     }
 
-    if ($empId > 0) {
-        $stmt = $pdo->prepare('SELECT * FROM employees WHERE id = :id LIMIT 1');
-        $stmt->execute([':id' => $empId]);
+    if ($lineId !== '' && $orgId !== '') {
+        $stmt = $pdo->prepare(
+            'SELECT * FROM employees WHERE organization_id = :org_id AND line_user_id = :uid LIMIT 1'
+        );
+        $stmt->execute([':org_id' => $orgId, ':uid' => $lineId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
-            $row['role'] = hrNormalizeRole((string)($row['role'] ?? 'employee'));
+            $row['role'] = hrNormalizeRole((string)($row['role_code'] ?? $row['role'] ?? 'employee'));
             return $row;
         }
     }
@@ -55,27 +73,85 @@ function hrGetCurrentUser(PDO $pdo): ?array
     return null;
 }
 
-function hrRequireLogin(PDO $pdo, string $redirectTo = '../register.php'): array
+function hrRequireLogin(PDO $pdo, string $redirectTo = '/register.php'): array
 {
     $user = hrGetCurrentUser($pdo);
     if (!$user) {
+        hrLogSecurityEvent($pdo, 'unauthorized_access', 'warning', $_SESSION['organization_id'] ?? null, null);
         header('Location: ' . $redirectTo);
         exit;
     }
     return $user;
 }
 
-function hrRequireRole(PDO $pdo, array $allowedRoles, string $redirectTo = '../register.php'): array
+function hrRequireRole(PDO $pdo, array $allowedRoles, string $redirectTo = '/index.php'): array
 {
-    $user = hrRequireLogin($pdo, $redirectTo);
-    $currentRole = hrNormalizeRole((string)($user['role'] ?? 'employee'));
-    $allowed = array_map(static fn($r) => hrNormalizeRole((string)$r), $allowedRoles);
-
-    if (!in_array($currentRole, $allowed, true)) {
+    $user = hrRequireLogin($pdo);
+    $normalized = array_map('hrNormalizeRole', $allowedRoles);
+    if (!in_array($user['role'], $normalized, true)) {
+        hrLogSecurityEvent(
+            $pdo,
+            'forbidden_role_access',
+            'warning',
+            (string)$user['organization_id'],
+            (string)$user['id'],
+            ['role' => $user['role'], 'allowed' => $normalized]
+        );
         http_response_code(403);
-        exit('ไม่มีสิทธิ์เข้าถึงหน้านี้');
+        exit('คุณไม่มีสิทธิ์เข้าถึงส่วนนี้');
     }
-
-    $user['role'] = $currentRole;
     return $user;
+}
+
+function hrCanManageDrive(array $user): bool
+{
+    return in_array(hrNormalizeRole((string)($user['role'] ?? '')), ['super_admin', 'org_admin'], true);
+}
+
+function hrCanExportReports(array $user): bool
+{
+    return in_array(hrNormalizeRole((string)($user['role'] ?? '')), ['super_admin', 'executive', 'org_admin', 'hr'], true);
+}
+
+if (!function_exists('requireLogin')) {
+    function requireLogin($pdoOrRedirect = null, string $redirect = '../register.php'): array {
+        global $pdo;
+        $db = ($pdoOrRedirect instanceof PDO) ? $pdoOrRedirect : $pdo;
+        return hrRequireLogin($db, is_string($pdoOrRedirect) ? $pdoOrRedirect : $redirect);
+    }
+}
+if (!function_exists('requireRole')) {
+    function requireRole($pdoOrRoles, array $roles = [], string $redirect = '../register.php'): array {
+        global $pdo;
+        if ($pdoOrRoles instanceof PDO) {
+            return hrRequireRole($pdoOrRoles, $roles, $redirect);
+        }
+        return hrRequireRole($pdo, is_array($pdoOrRoles) ? $pdoOrRoles : [], $redirect);
+    }
+}
+if (!function_exists('normalizeRole')) {
+    function normalizeRole(string $role): string {
+        return hrNormalizeRole($role);
+    }
+}
+if (!function_exists('getAllowedBranchIds')) {
+    function getAllowedBranchIds(PDO $pdo, array $user): array {
+        $role = hrNormalizeRole((string)($user['role'] ?? $user['role_code'] ?? 'employee'));
+        $orgId = (string)($user['organization_id'] ?? '');
+        if (in_array($role, ['super_admin', 'executive', 'org_admin', 'hr'], true)) {
+            $st = $pdo->prepare('SELECT id FROM branches WHERE organization_id = :oid');
+            $st->execute([':oid' => $orgId]);
+            return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+        }
+        $ids = [];
+        if (!empty($user['default_branch_id'])) {
+            $ids[] = (string)$user['default_branch_id'];
+        }
+        $st = $pdo->prepare('SELECT branch_id FROM employee_allowed_branches WHERE employee_id = :eid');
+        $st->execute([':eid' => (string)$user['id']]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $bid) {
+            $ids[] = (string)$bid;
+        }
+        return array_values(array_unique($ids));
+    }
 }

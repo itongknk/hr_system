@@ -3,3 +3,6 @@
 *.bak_*
 *.log
 .env
+storage/exports_tmp/*
+*.key
+*.pem
