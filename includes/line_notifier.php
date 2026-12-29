@@ -68,7 +68,7 @@ function hrSendLineMessages(PDO $pdo, ?string $orgId, string $toLineUserId, arra
     $payload = json_encode(['to' => $toLineUserId, 'messages' => $messages], JSON_UNESCAPED_UNICODE);
     if ($payload === false) { return false; }
 
-    $ch = curl_init('https://line.me');
+    $ch = curl_init('https://api.line.me/v2/bot/message/push');
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_RETURNTRANSFER => true,
