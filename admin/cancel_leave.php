@@ -20,7 +20,7 @@ if ($leaveId === '') {
 $pdo->beginTransaction();
 try {
     $stmt = $pdo->prepare(
-        'SELECT id, organization_id, employee_id, leave_type_code, days_count, status
+        'SELECT id, organization_id, employee_id, leave_type, start_date, days_count, manager_status, hr_status, is_locked
          FROM leave_requests
          WHERE id = :id AND organization_id = :org_id
          FOR UPDATE'
@@ -34,7 +34,8 @@ try {
         echo json_encode(['error' => 'Leave request not found']);
         exit;
     }
-    if ($leave['status'] === 'cancelled') {
+    $curStatus = strtolower((string)($leave['hr_status'] ?: $leave['manager_status'] ?: ''));
+    if ($curStatus === 'cancelled') {
         $pdo->rollBack();
         http_response_code(409);
         echo json_encode(['error' => 'Already cancelled']);
@@ -43,7 +44,7 @@ try {
 
     $pdo->prepare(
         "UPDATE leave_requests
-         SET status = 'cancelled', cancelled_by = :actor, cancelled_at = NOW(), cancel_reason = :reason
+         SET hr_status = 'Cancelled', is_locked = TRUE, reject_reason = COALESCE(:reason, reject_reason)
          WHERE id = :id AND organization_id = :org_id"
     )->execute([
         ':actor'  => $user['id'],
@@ -52,16 +53,16 @@ try {
         ':org_id' => $user['organization_id'],
     ]);
 
-    if ($leave['status'] === 'approved') {
+    if (strtolower((string)($leave['hr_status'] ?? '')) === 'approved') {
         $pdo->prepare(
             'UPDATE employee_leave_quotas
              SET used_days = GREATEST(0, used_days - :days)
-             WHERE organization_id = :org_id AND employee_id = :emp_id AND leave_type_code = :code'
+             WHERE organization_id = :org_id AND employee_id = :emp_id AND leave_type = :type'
         )->execute([
             ':days'   => $leave['days_count'],
             ':org_id' => $user['organization_id'],
             ':emp_id' => $leave['employee_id'],
-            ':code'   => $leave['leave_type_code'],
+            ':type'   => $leave['leave_type'],
         ]);
     }
 
@@ -72,12 +73,12 @@ try {
         'leave_cancelled',
         'leave_requests',
         $leaveId,
-        ['status' => $leave['status']],
-        ['status' => 'cancelled', 'reason' => $reason]
+        ['hr_status' => $leave['hr_status'], 'manager_status' => $leave['manager_status']],
+        ['hr_status' => 'Cancelled', 'reason' => $reason]
     );
 
     $pdo->commit();
-    echo json_encode(['ok' => true, 'leave_id' => $leaveId, 'status' => 'cancelled']);
+    echo json_encode(['ok' => true, 'leave_id' => $leaveId, 'hr_status' => 'Cancelled']);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     http_response_code(500);

@@ -63,8 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
     $stmt->execute([$leaveId, $orgId]);
     $leave = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($leave && $leave['is_locked'] == 0) { // ต้องยังไม่ถูกล็อก
-        $employeeLineId = $leave['line_user_id'];
+    if ($leave && empty($leave['is_locked'])) { // ต้องยังไม่ถูกล็อก
+        $employeeLineId = $leave['line_user_id'] ?? '';
+        $employeeId = $leave['employee_id'] ?? null;
         $leaveType = $leave['leave_type'];
         $startDate = $leave['start_date'];
         $endDate = $leave['end_date'];
@@ -94,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
                 $days = $d1->diff($d2)->days + 1;
 
                 // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)
-                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', status = 'Approved', is_locked = 1, admin_approved_by = ?, admin_approved_at = NOW() WHERE id = ? AND organization_id = ?");
+                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', is_locked = TRUE, hr_approved_by = ?, hr_approved_at = NOW() WHERE id = ? AND organization_id = ?");
                 $upd->execute([$approverName, $leaveId, $orgId]);
 
                 // ตัดโควต้าอัตโนมัติในตาราง employees
