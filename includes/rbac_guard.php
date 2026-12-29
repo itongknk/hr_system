@@ -175,3 +175,50 @@ function hrCanApproveLeaveFor(PDO $pdo, array $actor, array $targetEmployee): bo
     }
     return false;
 }
+
+function hrCanImportEmployees(array $actor): bool
+{
+    $role  = (string)($actor['role_code'] ?? '');
+    $orgId = trim((string)($actor['organization_id'] ?? ''));
+
+    if ($role === 'super_admin') {
+        return true;
+    }
+    if ($orgId === '') {
+        return false;
+    }
+    return in_array($role, ['executive', 'org_admin', 'hr'], true);
+}
+
+function hrRequireEmployeeImportAccess(PDO $pdo, array $actor, string $targetOrgId): void
+{
+    hrGuardPostAndCsrf();
+
+    $role     = (string)($actor['role_code'] ?? '');
+    $actorOrg = trim((string)($actor['organization_id'] ?? ''));
+    $actorId  = (string)($actor['id'] ?? '');
+
+    if (!hrCanImportEmployees($actor) || $targetOrgId === '') {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => "??????????????????????????????"], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($role !== 'super_admin' && !hash_equals($actorOrg, $targetOrgId)) {
+        hrGuardAudit(
+            $pdo,
+            $actorOrg,
+            $actorId !== '' ? $actorId : null,
+            'import_denied_cross_org',
+            'employees',
+            $targetOrgId,
+            null,
+            ['requested_org_id' => $targetOrgId]
+        );
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => "?????????????????????"], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}

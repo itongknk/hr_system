@@ -1,0 +1,3 @@
+﻿employee_code,full_name,email,phone,role_code,department_code,branch_code,hire_date,status,line_user_id
+EMP001,สมชาย ใจดี,somchai@example.com,0812345678,employee,OPS,HQ,2026-01-15,active,
+EMP002,สมหญิง รักงาน,somying@example.com,0898765432,manager,OPS,HQ,2025-06-01,active,

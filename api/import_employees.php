@@ -1,0 +1,217 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../includes/rbac_guard.php';
+require_once __DIR__ . '/../includes/user_common.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+$pdo = null;
+if (function_exists('hrDb')) {
+    $pdo = hrDb();
+} elseif (function_exists('getDB')) {
+    $pdo = getDB();
+} elseif (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+    $pdo = $GLOBALS['pdo'];
+} elseif (isset($GLOBALS['dbConn']) && $GLOBALS['dbConn'] instanceof PDO) {
+    $pdo = $GLOBALS['dbConn'];
+}
+if (!$pdo instanceof PDO) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => '??????????????????????????'], JSON_UNESCAPED_UNICODE);
+    exit;
+} // ???????????????? DB ????????? includes/config.php ??????????
+$actor = hrUserResolveActor($pdo);
+if (!is_array($actor)) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => '????????????????'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$requestedOrg = trim((string)($_POST['organization_id'] ?? ''));
+$targetOrgId  = ((string)($actor['role_code'] ?? '') === 'super_admin' && $requestedOrg !== '')
+    ? $requestedOrg
+    : trim((string)($actor['organization_id'] ?? ''));
+
+hrRequireEmployeeImportAccess($pdo, $actor, $targetOrgId);
+
+if (!isset($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => '????????? CSV'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$dryRun = (string)($_POST['dry_run'] ?? '1') === '1';
+$mode   = in_array(($_POST['mode'] ?? 'insert_skip'), ['insert_only', 'insert_skip', 'upsert_org'], true)
+    ? (string)$_POST['mode']
+    : 'insert_skip';
+
+$fh = fopen((string)$_FILES['file']['tmp_name'], 'rb');
+if ($fh === false) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => '???????? CSV ??????'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$header = fgetcsv($fh);
+if (!is_array($header) || $header === []) {
+    fclose($fh);
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => '???????? CSV ??????????'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]) ?? (string)$header[0];
+$cols = array_map(static fn($h) => strtolower(trim((string)$h)), $header);
+
+$allowedRoles = ['employee', 'manager', 'branch_manager', 'hr', 'executive', 'org_admin'];
+$seenFileCode = [];
+$seenFileLine = [];
+$report = [
+    'ready_insert'       => [],
+    'ready_update'       => [],
+    'duplicate_in_file'  => [],
+    'conflict_cross_org' => [],
+    'invalid_row'        => [],
+];
+
+$rowNum = 1;
+while (($raw = fgetcsv($fh)) !== false) {
+    $rowNum++;
+    if (count(array_filter($raw, static fn($v) => trim((string)$v) !== '')) === 0) {
+        continue;
+    }
+    $row = [];
+    foreach ($cols as $i => $col) {
+        $row[$col] = trim((string)($raw[$i] ?? ''));
+    }
+
+    $code  = strtolower($row['employee_code'] ?? '');
+    $name  = $row['full_name'] ?? '';
+    $email = strtolower($row['email'] ?? '');
+    $role  = strtolower($row['role_code'] ?? 'employee');
+    $line  = $row['line_user_id'] ?? '';
+    $stat  = strtolower($row['status'] ?? 'active');
+
+    if ($code === '' || $name === '' || !in_array($role, $allowedRoles, true) || !in_array($stat, ['active', 'inactive'], true)) {
+        $report['invalid_row'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => '???????????????? role_code/status ??????????'];
+        continue;
+    }
+    if ($role === 'org_admin' && (string)($actor['role_code'] ?? '') !== 'super_admin') {
+        $report['invalid_row'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => '????????? role_code ???? org_admin'];
+        continue;
+    }
+
+    if (isset($seenFileCode[$code]) || ($line !== '' && isset($seenFileLine[$line]))) {
+        $report['duplicate_in_file'][] = ['row' => $rowNum, 'employee_code' => $code, 'line_user_id' => $line];
+        continue;
+    }
+    $seenFileCode[$code] = $rowNum;
+    if ($line !== '') {
+        $seenFileLine[$line] = $rowNum;
+    }
+
+    if ($line !== '') {
+        $stCross = $pdo->prepare('SELECT organization_id FROM employees WHERE TRIM(line_user_id) = :lid AND organization_id <> :oid LIMIT 1');
+        $stCross->execute([':lid' => $line, ':oid' => $targetOrgId]);
+        if ($stCross->fetchColumn() !== false) {
+            $report['conflict_cross_org'][] = ['row' => $rowNum, 'employee_code' => $code, 'line_user_id' => $line];
+            continue;
+        }
+    }
+
+    $stOrg = $pdo->prepare('SELECT id FROM employees WHERE organization_id = :oid AND LOWER(TRIM(employee_code)) = :code LIMIT 1');
+    $stOrg->execute([':oid' => $targetOrgId, ':code' => $code]);
+    $existingId = $stOrg->fetchColumn();
+
+    if ($existingId !== false) {
+        if ($mode === 'upsert_org') {
+            $report['ready_update'][] = ['row' => $rowNum, 'id' => (string)$existingId, 'employee_code' => $code, 'data' => $row];
+        } else {
+            $report['duplicate_in_file'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => 'exists_in_org'];
+        }
+        continue;
+    }
+
+    $report['ready_insert'][] = ['row' => $rowNum, 'employee_code' => $code, 'data' => $row];
+}
+fclose($fh);
+
+$hasCrossConflict = count($report['conflict_cross_org']) > 0;
+if ($dryRun || $hasCrossConflict || $mode === 'insert_only' && count($report['duplicate_in_file']) > 0) {
+    echo json_encode([
+        'success' => !$hasCrossConflict,
+        'dry_run' => true,
+        'blocked_cross_org' => $hasCrossConflict,
+        'counts' => array_map('count', $report),
+        'report' => $report,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$pdo->beginTransaction();
+try {
+    $ins = $pdo->prepare(
+        'INSERT INTO employees (organization_id, employee_code, full_name, email, phone, role_code, hire_date, status, line_user_id)
+         VALUES (:oid, :code, :name, :email, :phone, :role, :hire_date, :status, :line_id)'
+    );
+    $upd = $pdo->prepare(
+        'UPDATE employees
+         SET full_name = :name, email = :email, phone = :phone, role_code = :role, status = :status, line_user_id = COALESCE(:line_id, line_user_id), updated_at = NOW()
+         WHERE id = :id AND organization_id = :oid'
+    );
+
+    $inserted = 0;
+    foreach ($report['ready_insert'] as $item) {
+        $d = $item['data'];
+        $ins->execute([
+            ':oid'       => $targetOrgId,
+            ':code'      => $d['employee_code'],
+            ':name'      => $d['full_name'],
+            ':email'     => $d['email'] !== '' ? $d['email'] : null,
+            ':phone'     => $d['phone'] !== '' ? $d['phone'] : null,
+            ':role'      => strtolower($d['role_code']),
+            ':hire_date' => ($d['hire_date'] ?? '') !== '' ? $d['hire_date'] : null,
+            ':status'    => strtolower($d['status'] ?? 'active'),
+            ':line_id'   => ($d['line_user_id'] ?? '') !== '' ? $d['line_user_id'] : null,
+        ]);
+        $inserted++;
+    }
+
+    $updated = 0;
+    foreach ($report['ready_update'] as $item) {
+        $d = $item['data'];
+        $upd->execute([
+            ':id'      => $item['id'],
+            ':oid'     => $targetOrgId,
+            ':name'    => $d['full_name'],
+            ':email'   => $d['email'] !== '' ? $d['email'] : null,
+            ':phone'   => $d['phone'] !== '' ? $d['phone'] : null,
+            ':role'    => strtolower($d['role_code']),
+            ':status'  => strtolower($d['status'] ?? 'active'),
+            ':line_id' => ($d['line_user_id'] ?? '') !== '' ? $d['line_user_id'] : null,
+        ]);
+        $updated++;
+    }
+
+    $pdo->commit();
+    hrGuardAudit($pdo, $targetOrgId, (string)($actor['id'] ?? '') ?: null, 'import_employees', 'employees', $targetOrgId, null, [
+        'inserted' => $inserted,
+        'updated'  => $updated,
+        'mode'     => $mode,
+    ]);
+
+    echo json_encode([
+        'success'  => true,
+        'dry_run'  => false,
+        'inserted' => $inserted,
+        'updated'  => $updated,
+        'counts'   => array_map('count', $report),
+    ], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('import_employees error: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => '???????????????????'], JSON_UNESCAPED_UNICODE);
+}
