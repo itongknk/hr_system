@@ -18,13 +18,13 @@ if (function_exists('hrDb')) {
 }
 if (!$pdo instanceof PDO) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => "..."], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
     exit;
 } // ???????????????? DB ????????? includes/config.php ??????????
 $actor = hrUserResolveActor($pdo);
 if (!is_array($actor)) {
     http_response_code(401);
-    echo json_encode(['success' => false, 'message' => "..."], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -213,5 +213,5 @@ try {
     }
     error_log('import_employees error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => "..."], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
 }
