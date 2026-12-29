@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
 
-$actor = hrRequireRole($pdo, ['super_admin', 'executive', 'org_admin', 'hr']);
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr']);
 $orgId = (string)($_SESSION['organization_id'] ?? $actor['organization_id'] ?? '');
 $msg = ''; $err = '';
 

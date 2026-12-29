@@ -1,5 +1,9 @@
 <?php
-require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/auth.php';
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr']);
+$orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
+if ($orgId === '') { exit('Organization not found'); }
 
 if (!isset($pdo) && isset($conn)) {
     $pdo = $conn;
@@ -55,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
     $approverName = $_POST['approver_name'] ?? 'Admin System';
 
     // ดึงข้อมูลคำขอลาปัจจุบัน
-    $stmt = $pdo->prepare("SELECT * FROM leave_requests WHERE id = ?");
-    $stmt->execute([$leaveId]);
+    $stmt = $pdo->prepare("SELECT * FROM leave_requests WHERE id = ? AND organization_id = ?");
+    $stmt->execute([$leaveId, $orgId]);
     $leave = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($leave && $leave['is_locked'] == 0) { // ต้องยังไม่ถูกล็อก
@@ -67,8 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
 
         if ($role === 'manager') {
             // อนุมัติขั้นที่ 1
-            $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ?");
-            $upd->execute([$approverName, $leaveId]);
+            $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ? AND organization_id = ?");
+            $upd->execute([$approverName, $leaveId, $orgId]);
             $msg = "✔ Manager อนุมัติขั้นที่ 1 เรียบร้อยแล้ว (รอ HR อนุมัติ)";
 
             // 📢 ส่ง LINE แจ้งเตือนหาพนักงาน (ผ่านกระบวนการ try-catch ป้องกัน Database Error)
@@ -90,16 +94,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
                 $days = $d1->diff($d2)->days + 1;
 
                 // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)
-                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', status = 'Approved', is_locked = 1, admin_approved_by = ?, admin_approved_at = NOW() WHERE id = ?");
-                $upd->execute([$approverName, $leaveId]);
+                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', status = 'Approved', is_locked = 1, admin_approved_by = ?, admin_approved_at = NOW() WHERE id = ? AND organization_id = ?");
+                $upd->execute([$approverName, $leaveId, $orgId]);
 
                 // ตัดโควต้าอัตโนมัติในตาราง employees
                 if (strpos($leaveType, 'ป่วย') !== false) {
-                    $pdo->prepare("UPDATE employees SET sick_leave_quota = GREATEST(0, sick_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
+                    $pdo->prepare("UPDATE employees SET sick_leave_quota = GREATEST(0, sick_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId]);
                 } elseif (strpos($leaveType, 'กิจ') !== false) {
-                    $pdo->prepare("UPDATE employees SET personal_leave_quota = GREATEST(0, personal_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
+                    $pdo->prepare("UPDATE employees SET personal_leave_quota = GREATEST(0, personal_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId]);
                 } elseif (strpos($leaveType, 'พักร้อน') !== false) {
-                    $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ?")->execute([$days, $employeeLineId]);
+                    $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId]);
                 }
 
                 $msg = "🎉 HR อนุมัติขั้นที่ 2 สำเร็จ! ระบบได้หักโควต้าวันลาและล็อกรายการ (Locked) เรียบร้อยแล้ว";
