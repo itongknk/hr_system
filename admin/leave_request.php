@@ -20,8 +20,8 @@ if (!isset($pdo) && isset($conn)) {
 $employee = requireEmployeeAuth($pdo, false);
 $lineUserId = (string)$employee['line_user_id'];
 $orgId      = trim((string)($employee['organization_id'] ?? ''));
-$empId      = (int)($employee['id'] ?? 0);
-if ($orgId === '' || $empId <= 0) {
+$empId      = trim((string)($employee['id'] ?? ''));
+if ($orgId === '' || $empId === '') {
     http_response_code(403);
     exit('Organization scope missing.');
 }
