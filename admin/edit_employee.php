@@ -216,7 +216,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $insB->execute($params);
                             $firstFlag = false;
                         }
-                    }
                 }
 
                 if (dbTableExists($pdo, 'employee_allowed_shifts')) {
