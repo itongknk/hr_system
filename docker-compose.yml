@@ -34,6 +34,7 @@ services:
       - ./:/var/www/html
       - ./storage/exports_tmp:/tmp/hr_exports
       - ./backups:/var/www/html/backups:ro
+      - ./docker/php/zz-uploads.ini:/usr/local/etc/php/conf.d/zz-uploads.ini:ro
     networks:
       - hr_net
 
