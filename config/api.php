@@ -178,7 +178,7 @@ $stmtUpd = $pdo->prepare($sql);
     if (!empty($leaveInfo['line_user_id'])) {
         $statusText = ($dbStatus === 'Approved') ? '✅ ได้รับการอนุมัติแล้ว' : '❌ ถูกปฏิเสธคำขอ';
         $replyText = "📢 แจ้งผลการขอลาหยุดของคุณ:\nประเภท: {$leaveInfo['leave_type']}\nช่วงวันที่: {$leaveInfo['start_date']} ถึง {$leaveInfo['end_date']}\nสถานะ: {$statusText}";
-        if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($leaveInfo['organization_id'] ?? ''), (string)$leaveInfo['line_user_id'], '?????????????????', '#0F766E', $replyText, []); } else { sendLinePushNotification($leaveInfo['line_user_id'], $replyText); }
+        if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($leaveInfo['organization_id'] ?? ''), (string)$leaveInfo['line_user_id'], 'แจ้งผลการขอลาหยุด', '#0F766E', $replyText, []); } else { sendLinePushNotification($leaveInfo['line_user_id'], $replyText); }
     }
 
     echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะและส่งแจ้งเตือนสำเร็จ'], JSON_UNESCAPED_UNICODE);
