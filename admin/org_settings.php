@@ -4,7 +4,7 @@ require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/line_notifier.php';
 
-$actor = hrRequireRole($pdo, ['super_admin', 'executive', 'org_admin', 'hr']);
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr']);
 $orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
 if ($orgId === '') { exit('Organization not found'); }
 
@@ -19,6 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $did  = ($_POST['dept_id'] ?? '') !== '' ? (string)$_POST['dept_id'] : null;
             $sid  = ($_POST['shift_id'] ?? '') !== '' ? (string)$_POST['shift_id'] : null;
             $role = (string)($_POST['role_code'] ?? 'employee');
+            $actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? '');
+if (!in_array($role, ['employee', 'manager', 'branch_manager', 'hr'], true) && !in_array($actorRole, ['super_admin', 'org_admin'], true)) {
+    throw new RuntimeException('ไม่มีสิทธิ์กำหนดบทบาทระดับผู้ดูแลองค์กร');
+}
             $pdo->prepare("UPDATE employees SET status='active', default_branch_id=:b, department_id=:d, default_shift_id=:s, role_code=:r, updated_at=NOW() WHERE id=:id AND organization_id=:oid")
                 ->execute([':b'=>$bid, ':d'=>$did, ':s'=>$sid, ':r'=>$role, ':id'=>$eid, ':oid'=>$orgId]);
 

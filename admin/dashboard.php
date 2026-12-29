@@ -35,11 +35,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['leave_id'], $_POST['d
                 if ((string)$lv['employee_id'] === (string)$user['id'] && $role !== 'super_admin') {
                     throw new RuntimeException('ไม่สามารถพิจารณาอนุมัติใบลาของตนเองได้');
                 }
-                $isHrLevel = in_array($role, ['super_admin', 'executive', 'org_admin', 'hr'], true);
+                $isHrLevel = in_array($role, ['super_admin', 'org_admin', 'hr'], true);
                 if ($isHrLevel) {
                     $mgrSt = ($lv['manager_status'] === 'pending') ? $dec : $lv['manager_status'];
-                    $pdo->prepare("UPDATE leave_requests SET manager_status=:ms, hr_status=:hs, hr_approved_by=:by, hr_approved_at=NOW(), is_locked=true, updated_at=NOW() WHERE id=:id")
-                        ->execute([':ms' => $mgrSt, ':hs' => $dec, ':by' => $user['id'], ':id' => $lid]);
+                    $pdo->prepare("UPDATE leave_requests SET manager_status=:ms, hr_status=:hs, hr_approved_by=:by, hr_approved_at=NOW(), is_locked=true, updated_at=NOW() WHERE id=:id AND organization_id=:oid")
+                        ->execute([':ms' => $mgrSt, ':hs' => $dec, ':by' => $user['id'], ':id' => $lid, ':oid' => $orgId]);
                     if ($dec === 'approved' && $lv['hr_status'] !== 'approved') {
                         $yr = (int)date('Y', strtotime((string)$lv['start_date']));
                         $pdo->prepare("UPDATE employee_leave_quotas SET used_days = used_days + :d, updated_at = NOW() WHERE organization_id = :oid AND employee_id = :eid AND leave_type = :lt AND quota_year = :yr")
@@ -134,8 +134,9 @@ if ($role === 'super_admin') {
                 </select>
             </form>
             <a href="manage_organizations.php" class="btn btn-dark btn-sm">จัดการองค์กร (Super Admin)</a>
+            <a href="manage_organizations.php?tab=onboarding" class="btn btn-outline-dark btn-sm">คำขอเปิดองค์กร</a>
         <?php endif; ?>
-        <?php if (in_array($role, ['super_admin', 'executive', 'org_admin', 'hr'], true)): ?>
+        <?php if (in_array($role, ['super_admin', 'org_admin', 'hr'], true)): ?>
             <a href="org_settings.php" class="btn btn-primary btn-sm">ตั้งค่าองค์กร / อนุมัติพนักงาน</a>
         <?php endif; ?>
         <a href="../user/timeclock.php" class="btn btn-success btn-sm">ลงเวลาของฉัน</a>
