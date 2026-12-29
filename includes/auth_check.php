@@ -115,7 +115,9 @@ function getCurrentUser(?PDO $pdo = null): ?array
             return null;
         }
 
-        $user['role'] = strtolower(trim((string)($user['role'] ?? 'employee')));
+        $rawRole = (string)($user['role_code'] ?? $user['role'] ?? 'employee');
+        $user['role'] = function_exists('hrNormalizeRole') ? hrNormalizeRole($rawRole) : strtolower(trim($rawRole));
+        $user['role_code'] = (string)($user['role_code'] ?? $user['role']);
         $user['status'] = trim((string)($user['status'] ?? 'Pending'));
 
         $_SESSION['line_user_id']    = (string)$user['line_user_id'];
@@ -186,7 +188,7 @@ function getBranchScope(array $user): array
     $role = strtolower(trim((string)($user['role'] ?? 'employee')));
     $branch = trim((string)($user['branch'] ?? ''));
 
-    if (in_array($role, ['admin', 'hr'], true)) {
+    if (in_array($role, ['admin', 'hr', 'super_admin'], true)) {
         return [
             'all_branches' => true,
             'branch'       => $branch,
