@@ -70,10 +70,12 @@ foreach (($data['events'] ?? []) as $event) {
     if ($lineUid === '' || $replyToken === '') { continue; }
 
     $messages = [];
+    $resolvedOrgId = null;
     try {
         $stEmp = $pdo->prepare("SELECT e.*, o.name AS org_name FROM employees e JOIN organizations o ON o.id = e.organization_id WHERE e.line_user_id = :lid AND COALESCE(o.is_active, true) = true ORDER BY CASE WHEN e.status = 'active' THEN 0 ELSE 1 END, e.created_at DESC LIMIT 1");
         $stEmp->execute([':lid' => $lineUid]);
         $emp = $stEmp->fetch();
+        if (is_array($emp) && !empty($emp['organization_id'])) { $resolvedOrgId = (string)$emp['organization_id']; }
 
         if (!$emp) {
             $messages[] = [
