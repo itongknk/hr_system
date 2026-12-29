@@ -791,7 +791,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (dbTableExists($pdo, 'employee_case_rules')) {
                 $crCols = dbGetColumns($pdo, 'employee_case_rules');
                 if (in_array('employee_id', $crCols, true)) {
-                    $pdo->prepare("DELETE FROM `employee_case_rules` WHERE `employee_id` = :id")->execute([':id' => $empId]);
+                    if ($orgId !== '' && dbColumnExists($pdo, 'employee_case_rules', 'organization_id')) { $st = $pdo->prepare("DELETE FROM employee_case_rules WHERE employee_id = :id AND organization_id = :oid"); $st->execute([':id' => $empId, ':oid' => $orgId]); } else { $st = $pdo->prepare("DELETE FROM employee_case_rules WHERE employee_id IN (SELECT id FROM employees WHERE id::text = :id AND organization_id = :oid)"); $st->execute([':id' => (string)$empId, ':oid' => $orgId]); }
                     if (!empty($_POST['case_rules']) && is_array($_POST['case_rules'])) {
                         $insCols = ['`employee_id`', '`rule_code`', '`rule_value`'];
                         $insVals = [':eid', ':rc', ':rv'];
@@ -836,7 +836,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $ltCol  = in_array('leave_type', $qCols, true) ? 'leave_type' : (in_array('type_name', $qCols, true) ? 'type_name' : '');
                 $qdCol  = in_array('quota_days', $qCols, true) ? 'quota_days' : (in_array('days', $qCols, true) ? 'days' : '');
                 if ($uidCol !== '' && $ltCol !== '' && $qdCol !== '' && $uidVal !== '') {
-                    $pdo->prepare("DELETE FROM `{$quotaTable}` WHERE `{$uidCol}` = :uid")->execute([':uid' => $uidVal]);
+                    if ($orgId !== '' && dbColumnExists($pdo, (string)$quotaTable, 'organization_id')) { $st = $pdo->prepare("DELETE FROM \"{$quotaTable}\" WHERE \"{$uidCol}\" = :uid AND organization_id = :oid"); $st->execute([':uid' => $uidVal, ':oid' => $orgId]); } elseif ($orgId !== '') { $st = $pdo->prepare("DELETE FROM \"{$quotaTable}\" WHERE \"{$uidCol}\" = :uid AND EXISTS (SELECT 1 FROM employees e WHERE e.id::text = \"{$quotaTable}\".\"{$uidCol}\"::text AND e.organization_id = :oid)"); $st->execute([':uid' => $uidVal, ':oid' => $orgId]); }
                     $insQ = $pdo->prepare("INSERT INTO `{$quotaTable}` (`{$uidCol}`, `{$ltCol}`, `{$qdCol}`) VALUES (:uid, :lt, :qd)");
                     foreach ($_POST['leave_quota'] as $ltKey => $qDays) {
                         $insQ->execute([':uid' => $uidVal, ':lt' => (string)$ltKey, ':qd' => (float)$qDays]);
@@ -967,7 +967,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if ($is_admin_or_hr && $shiftTable !== '' && isset($_POST['delete_shift_id'])) {
-            $pdo->prepare("DELETE FROM `{$shiftTable}` WHERE `id` = :id")->execute([':id' => (int)$_POST['delete_shift_id']]);
+            $delShiftId = trim((string)($_POST['delete_shift_id'] ?? '')); if ($delShiftId !== '' && $orgId !== '' && dbColumnExists($pdo, (string)$shiftTable, 'organization_id')) { $st = $pdo->prepare("DELETE FROM \"{$shiftTable}\" WHERE id::text = :id AND organization_id = :oid"); $st->execute([':id' => $delShiftId, ':oid' => $orgId]); }
             header('Location: index.php?tab=location-panel&msg=shift_deleted');
             exit;
         }

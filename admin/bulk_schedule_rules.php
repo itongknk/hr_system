@@ -6,6 +6,21 @@ require_once __DIR__ . '/../includes/auth.php';
 $actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr']);
 $orgId = trim((string)($_SESSION['organization_id'] ?? $actor['organization_id'] ?? ''));
 if ($orgId === '') { http_response_code(403); exit('Forbidden: missing organization scope'); }
+$actorRole = strtolower(trim((string)($_SESSION['role_code'] ?? $actor['role_code'] ?? $actor['role'] ?? '')));
+$actorId   = trim((string)($_SESSION['employee_id'] ?? $actor['id'] ?? ''));
+$allowedBranchIds = [];
+if ($actorRole === 'hr' && $actorId !== '' && dbTableExists($pdo, 'employee_allowed_branches')) {
+    $sqlBr = 'SELECT branch_id FROM employee_allowed_branches WHERE employee_id::text = :eid';
+    $paramsBr = [':eid' => $actorId];
+    if (dbColumnExists($pdo, 'employee_allowed_branches', 'organization_id')) {
+        $sqlBr .= ' AND organization_id = :oid';
+        $paramsBr[':oid'] = $orgId;
+    }
+    $stBr = $pdo->prepare($sqlBr);
+    $stBr->execute($paramsBr);
+    $allowedBranchIds = array_values(array_filter(array_map('strval', $stBr->fetchAll(PDO::FETCH_COLUMN))));
+}
+
 $msg = ''; $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_bulk'])) {
@@ -25,6 +40,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_bulk'])) {
         if ($setOutside !== 'keep') { $sets[] = "allow_outside_gps = :ao"; $params[':ao'] = ($setOutside === '1' ? 'true' : 'false'); }
 
         $where = "WHERE organization_id = :oid AND status = 'active'";
+        if ($actorRole === 'hr' && !empty($allowedBranchIds)) {
+            $inPh = [];
+            foreach ($allowedBranchIds as $idx => $bidVal) {
+                $k = ':abr_' . $idx;
+                $inPh[] = $k;
+                $params[$k] = $bidVal;
+            }
+            $where .= ' AND default_branch_id::text IN (' . implode(',', $inPh) . ')';
+        } elseif ($actorRole === 'hr') {
+            $where .= ' AND 1 = 0';
+        }
         if ($targetBranch !== '') { $where .= " AND default_branch_id = :bid"; $params[':bid'] = $targetBranch; }
         if ($targetDept !== '')   { $where .= " AND department_id = :did"; $params[':did'] = $targetDept; }
 
