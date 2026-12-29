@@ -25,7 +25,7 @@ class ReportAndDriveService
                     }
                 }
             } else {
-                $stmt = $this->pdo->query("SHOW COLUMNS FROM `time_logs`");
+                $stmt = $this->pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='time_logs'");
                 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     if (!empty($row['Field'])) {
                         $cols[] = (string)$row['Field'];
@@ -100,7 +100,7 @@ class ReportAndDriveService
                     {$schema['time_expr']} AS check_time,
                     {$schema['status_expr']} AS status
                 FROM time_logs t
-                LEFT JOIN employees e ON e.line_user_id = t.line_user_id
+                LEFT JOIN employees e ON e.id = t.employee_id AND e.organization_id = t.organization_id
                 WHERE {$schema['date_expr']} BETWEEN :start_date AND :end_date";
         $params = [
             ':start_date' => $startDate,
