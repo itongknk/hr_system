@@ -37,7 +37,7 @@ hrRequireEmployeeImportAccess($pdo, $actor, $targetOrgId);
 
 if (!isset($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => '????????? CSV'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'กรุณาอัปโหลดไฟล์ CSV'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -49,7 +49,7 @@ $mode   = in_array(($_POST['mode'] ?? 'insert_skip'), ['insert_only', 'insert_sk
 $fh = fopen((string)$_FILES['file']['tmp_name'], 'rb');
 if ($fh === false) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => '???????? CSV ??????'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเปิดไฟล์ CSV ได้'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -57,7 +57,7 @@ $header = fgetcsv($fh);
 if (!is_array($header) || $header === []) {
     fclose($fh);
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => '???????? CSV ??????????'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเปิดไฟล์ CSV ได้'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]) ?? (string)$header[0];
@@ -93,11 +93,11 @@ while (($raw = fgetcsv($fh)) !== false) {
     $stat  = strtolower($row['status'] ?? 'active');
 
     if ($code === '' || $name === '' || !in_array($role, $allowedRoles, true) || !in_array($stat, ['active', 'inactive'], true)) {
-        $report['invalid_row'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => '???????????????? role_code/status ??????????'];
+        $report['invalid_row'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => 'ข้อมูลไม่ครบหรือ role_code/status ไม่ถูกต้อง'];
         continue;
     }
     if ($role === 'org_admin' && (string)($actor['role_code'] ?? '') !== 'super_admin') {
-        $report['invalid_row'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => '????????? role_code ???? org_admin'];
+        $report['invalid_row'][] = ['row' => $rowNum, 'employee_code' => $code, 'reason' => 'ไม่มีสิทธิ์กำหนด role_code เป็น org_admin'];
         continue;
     }
 

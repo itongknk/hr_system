@@ -201,7 +201,7 @@ function hrRequireEmployeeImportAccess(PDO $pdo, array $actor, string $targetOrg
     if (!hrCanImportEmployees($actor) || $targetOrgId === '') {
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => "??????????????????????????????"], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'message' => 'ไม่มีสิทธิ์นำเข้าพนักงานข้ามองค์กร'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -218,7 +218,7 @@ function hrRequireEmployeeImportAccess(PDO $pdo, array $actor, string $targetOrg
         );
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => "??????????????????????????????"], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'message' => 'ไม่มีสิทธิ์นำเข้าพนักงานข้ามองค์กร'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 }
