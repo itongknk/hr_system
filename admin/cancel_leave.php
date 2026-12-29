@@ -47,7 +47,6 @@ try {
          SET hr_status = 'Cancelled', is_locked = TRUE, reject_reason = COALESCE(:reason, reject_reason)
          WHERE id = :id AND organization_id = :org_id"
     )->execute([
-        ':actor'  => $user['id'],
         ':reason' => $reason !== '' ? $reason : null,
         ':id'     => $leaveId,
         ':org_id' => $user['organization_id'],

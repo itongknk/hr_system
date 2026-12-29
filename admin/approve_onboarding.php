@@ -57,7 +57,7 @@ try {
         $pdo->prepare(
             "UPDATE tenant_onboarding_requests
              SET status = 'rejected', review_note = :note, reviewed_by_actor_ref = :actor, reviewed_at = NOW()
-             WHERE id = :id"
+             WHERE id = :id AND status = 'pending'"
         )->execute([
             ':note'  => $note !== '' ? $note : null,
             ':actor' => (string)$actor['id'],
@@ -122,7 +122,7 @@ try {
              reviewed_by_actor_ref = :actor,
              reviewed_at = NOW(),
              provisioned_org_id = :org_id
-         WHERE id = :id"
+         WHERE id = :id AND status = 'pending'"
     )->execute([
         ':plan'   => $planCode,
         ':note'   => $note !== '' ? $note : null,
