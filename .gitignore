@@ -8,3 +8,5 @@ storage/exports_tmp/*
 *.pem
 storage/*.csv
 storage/staging/*
+
+storage/exports/*.xlsx
