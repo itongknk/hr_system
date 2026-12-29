@@ -59,7 +59,7 @@ if ($action === 'create_branch') {
 
     try {
         $stmt = $dbConn->prepare('INSERT INTO branches (name) VALUES (:name)');
-        $stmt->execute([':name' => $name]);
+                $stmt->execute([':name' => $name]);
         echo json_encode(['success' => true, 'message' => 'บันทึกสาขาสำเร็จ', 'id' => (int)$dbConn->lastInsertId()]);
     } catch (Throwable $e) {
         error_log('api create_branch error: ' . $e->getMessage());
@@ -123,14 +123,20 @@ if ($action === 'create_employee') {
 
     try {
         $stmt = $dbConn->prepare(
-            'INSERT INTO employees (emp_code, full_name, email, password, role, department_id)
-             VALUES (:emp_code, :full_name, :email, :password, :role, :department_id)'
+            'INSERT INTO employees (organization_id, employee_code, full_name, email, role_code, department_id)
+             VALUES (:org_id, :emp_code, :full_name, :email, :role, :department_id)'
         );
+        $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
+        if ($orgId === '') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => '?????????????????????????????']);
+            exit;
+        }
         $stmt->execute([
+            ':org_id'        => $orgId,
             ':emp_code'      => $emp_code !== '' ? $emp_code : null,
             ':full_name'     => $full_name,
             ':email'         => $email !== '' ? $email : null,
-            ':password'      => $passwordHash,
             ':role'          => $role,
             ':department_id' => $dept_id,
         ]);

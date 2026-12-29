@@ -136,9 +136,8 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
                 return $row;
             }
         }
-        if ($cId > 0) {
-            $stmt = $pdo->prepare('SELECT * FROM `employees` WHERE `id` = :id LIMIT 1');
-            $stmt->execute([':id' => $cId]);
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $cId)) {
+            if ($ucOrg !== '') { $stmt = $pdo->prepare('SELECT * FROM employees WHERE id = :id AND organization_id = :oid LIMIT 1'); $stmt->execute([':id' => $cId, ':oid' => $ucOrg]); } else { $stmt = $pdo->prepare('SELECT * FROM employees WHERE id = :id LIMIT 1'); $stmt->execute([':id' => $cId]); }
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($row)) {
                 if ($hasLineId && !empty($row['line_user_id'])) {
@@ -182,9 +181,8 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
             return $row;
         }
     }
-    if ($sessEmpId > 0) {
-        $stmt = $pdo->prepare('SELECT * FROM `employees` WHERE `id` = :id LIMIT 1');
-        $stmt->execute([':id' => $sessEmpId]);
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $sessEmpId)) {
+        if ($ucOrg !== '') { $stmt = $pdo->prepare('SELECT * FROM employees WHERE id = :id AND organization_id = :oid LIMIT 1'); $stmt->execute([':id' => $sessEmpId, ':oid' => $ucOrg]); } else { $stmt = $pdo->prepare('SELECT * FROM employees WHERE id = :id LIMIT 1'); $stmt->execute([':id' => $sessEmpId]); }
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
             if ($hasLineId && !empty($row['line_user_id'])) {
