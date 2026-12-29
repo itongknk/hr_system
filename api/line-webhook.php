@@ -138,7 +138,7 @@ foreach (($data['events'] ?? []) as $event) {
             ];
         }
     } catch (Throwable $e) {
-        $messages[] = ['type' => 'text', 'text' => 'System error: ' . $e->getMessage()];
+        $messages[] = function_exists('hrBuildFlexMessage') ? hrBuildFlexMessage('?????????????', 'SYSTEM ERROR', [['label' => '??????????', 'value' => $e->getMessage()]], '#DC2626') : ['type' => 'text', 'text' => 'System error: ' . $e->getMessage()];
     }
 
     $orgToken = (!empty($resolvedOrgId) && function_exists('hrResolveLineToken')) ? hrResolveLineToken($pdo, (string)$resolvedOrgId) : '';

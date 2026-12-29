@@ -115,3 +115,96 @@ function hrSendLineFlex(
         'contents' => $bubble,
     ]]);
 }
+
+function hrBuildFlexMessage(string $title, string $statusText, array $rows, string $accentColor = '#1E3A8A', ?string $altText = null): array
+{
+    $bodyContents = [];
+    foreach ($rows as $row) {
+        $label = (string)($row['label'] ?? '');
+        $value = (string)($row['value'] ?? '');
+        if ($label === '' && $value === '') {
+            continue;
+        }
+        $bodyContents[] = [
+            'type' => 'box',
+            'layout' => 'baseline',
+            'spacing' => 'sm',
+            'contents' => [
+                [
+                    'type' => 'text',
+                    'text' => $label,
+                    'color' => '#64748B',
+                    'size' => 'sm',
+                    'flex' => 4,
+                    'wrap' => true,
+                ],
+                [
+                    'type' => 'text',
+                    'text' => $value,
+                    'color' => '#0F172A',
+                    'size' => 'sm',
+                    'flex' => 6,
+                    'wrap' => true,
+                ],
+            ],
+        ];
+    }
+
+    $safeAlt = $altText !== null && trim($altText) !== ''
+        ? mb_substr(trim($altText), 0, 380)
+        : mb_substr(trim($title . ' - ' . $statusText), 0, 380);
+
+    return [
+        'type' => 'flex',
+        'altText' => $safeAlt,
+        'contents' => [
+            'type' => 'bubble',
+            'size' => 'mega',
+            'header' => [
+                'type' => 'box',
+                'layout' => 'vertical',
+                'backgroundColor' => $accentColor,
+                'paddingAll' => '16px',
+                'contents' => [
+                    [
+                        'type' => 'text',
+                        'text' => $statusText,
+                        'color' => '#E2E8F0',
+                        'size' => 'xs',
+                        'weight' => 'bold',
+                    ],
+                    [
+                        'type' => 'text',
+                        'text' => $title,
+                        'color' => '#FFFFFF',
+                        'size' => 'lg',
+                        'weight' => 'bold',
+                        'wrap' => true,
+                        'margin' => 'xs',
+                    ],
+                ],
+            ],
+            'body' => [
+                'type' => 'box',
+                'layout' => 'vertical',
+                'spacing' => 'md',
+                'paddingAll' => '16px',
+                'contents' => $bodyContents,
+            ],
+            'footer' => [
+                'type' => 'box',
+                'layout' => 'vertical',
+                'paddingAll' => '12px',
+                'contents' => [
+                    [
+                        'type' => 'text',
+                        'text' => 'HR System Notification',
+                        'color' => '#94A3B8',
+                        'size' => 'xs',
+                        'align' => 'center',
+                    ],
+                ],
+            ],
+        ],
+    ];
+}

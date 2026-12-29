@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $leaveMsg = "📋 มีคำขอลาหยุดใหม่รออนุมัติ!\nพนักงาน: {$employee['full_name']}\nประเภท: {$leaveType}\nช่วงวันที่: {$startDate} ถึง {$endDate}\nเหตุผล: {$reason}";
 
             foreach ($approvers as $approver) {
-                sendLinePushNotification((string)$approver['line_user_id'], $leaveMsg);
+                if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($approver['organization_id'] ?? $orgId ?? ''), (string)$approver['line_user_id'], '????????????????????', '#D97706', $leaveMsg, []); } else { sendLinePushNotification((string)$approver['line_user_id'], $leaveMsg); }
             }
 
             $message = 'ส่งคำขอลาเรียบร้อยแล้ว รอการอนุมัติจากผู้ดูแลระบบ';
