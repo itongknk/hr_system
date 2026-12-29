@@ -57,9 +57,16 @@ if ($action === 'create_branch') {
         exit;
     }
 
+    $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
+    if ($orgId === '') {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => '?????????????????????????????'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     try {
-        $stmt = $dbConn->prepare('INSERT INTO branches (name) VALUES (:name)');
-                $stmt->execute([':name' => $name]);
+        $stmt = $dbConn->prepare('INSERT INTO branches (organization_id, name) VALUES (:org_id, :name)');
+        $stmt->execute([':org_id' => $orgId, ':name' => $name]);
         echo json_encode(['success' => true, 'message' => 'บันทึกสาขาสำเร็จ', 'id' => (int)$dbConn->lastInsertId()]);
     } catch (Throwable $e) {
         error_log('api create_branch error: ' . $e->getMessage());
@@ -75,16 +82,30 @@ if ($action === 'create_department') {
         : (function_exists('requireEmployeeAuth') ? requireEmployeeAuth($dbConn, true) : []);
 
     $name      = mb_substr(trim((string)($_POST['dept_name'] ?? ($jsonBody['dept_name'] ?? ''))), 0, 120);
-    $branch_id = max(0, (int)($_POST['branch_id'] ?? ($jsonBody['branch_id'] ?? 0)));
+    $branch_id = trim((string)($_POST['branch_id'] ?? ($jsonBody['branch_id'] ?? '')));
 
     if ($name === '' || $branch_id === '') {
         echo json_encode(['success' => false, 'message' => 'กรุณากรอกข้อมูลให้ครบถ้วน']);
         exit;
     }
 
+    $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
+    if ($orgId === '') {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => '?????????????????????????????'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     try {
-        $stmt = $dbConn->prepare('INSERT INTO departments (name, branch_id) VALUES (:name, :branch_id)');
-        $stmt->execute([':name' => $name, ':branch_id' => $branch_id]);
+        $chkBranch = $dbConn->prepare('SELECT 1 FROM branches WHERE id = :bid AND organization_id = :oid LIMIT 1');
+        $chkBranch->execute([':bid' => $branch_id, ':oid' => $orgId]);
+        if (!$chkBranch->fetchColumn()) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => '????????????????????'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $stmt = $dbConn->prepare('INSERT INTO departments (organization_id, branch_id, name) VALUES (:org_id, :branch_id, :name)');
+        $stmt->execute([':org_id' => $orgId, ':branch_id' => $branch_id, ':name' => $name]);
         echo json_encode(['success' => true, 'message' => 'บันทึกแผนกสำเร็จ', 'id' => (int)$dbConn->lastInsertId()]);
     } catch (Throwable $e) {
         error_log('api create_department error: ' . $e->getMessage());
@@ -129,7 +150,7 @@ if ($action === 'create_employee') {
         $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
         if ($orgId === '') {
             http_response_code(403);
-            echo json_encode(['success' => false, 'message' => "?????????????????????????????"]);
+            echo json_encode(['success' => false, 'message' => '?????????????????????????????'], JSON_UNESCAPED_UNICODE);
             exit;
         }
         $stmt->execute([
