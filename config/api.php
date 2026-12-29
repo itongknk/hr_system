@@ -155,14 +155,17 @@ if ($action === 'update_leave') {
     $actorId = (string)($actor['line_user_id'] ?? $actor['id']);
 
     $sql = $actor['role'] === 'manager'
-        ? 'UPDATE leave_requests
+        ? <<<'SQL'
+UPDATE leave_requests
            SET status = :status, manager_status = :step_status, manager_approved_by = :actor_id, manager_approved_at = :ts
-           WHERE id = :id AND (:org_id = '' OR organization_id::text = :org_id)'
-        : 'UPDATE leave_requests
+           WHERE id = :id AND (:org_id = '' OR organization_id::text = :org_id)
+SQL
+        : <<<'SQL'
+UPDATE leave_requests
            SET status = :status, hr_status = :step_status, admin_approved_by = :actor_id, admin_approved_at = :ts
-           WHERE id = :id AND (:org_id = '' OR organization_id::text = :org_id)';
-
-    $stmtUpd = $pdo->prepare($sql);
+           WHERE id = :id AND (:org_id = '' OR organization_id::text = :org_id)
+SQL;
+$stmtUpd = $pdo->prepare($sql);
     $stmtUpd->execute([
         ':status'      => $dbStatus,
         ':step_status' => $dbStatus,
