@@ -59,6 +59,8 @@ function normalizeAdminRole(string $role): string {
         'admin'          => 'admin',
         'superadmin'     => 'admin',
         'super_admin'    => 'admin',
+        'org_admin'      => 'admin',
+        'executive'      => 'hr',
         'hr'             => 'hr',
         'hr_admin'       => 'hr',
         'manager'        => 'manager',
@@ -538,6 +540,9 @@ if (is_array($authUserRow) && !empty($authUserRow)) {
     $_SESSION['role']      = $cleanAuthRole;
     $_SESSION['user_role'] = $cleanAuthRole;
     $_SESSION['branch']    = (string)($authUserRow['branch'] ?? '');
+    if (!empty($authUserRow['organization_id'])) {
+        $_SESSION['organization_id'] = (string)$authUserRow['organization_id'];
+    }
 }
 $actorFullName     = (string)($authUserRow['full_name'] ?? $_SESSION['full_name'] ?? $_SESSION['user_name'] ?? 'ผู้ดูแลระบบ');
 $actorLineId       = (string)($authUserRow['line_user_id'] ?? $_SESSION['line_user_id'] ?? $_SESSION['user_id'] ?? '');
