@@ -8,9 +8,17 @@ $user  = hrRequireRole($pdo, ['super_admin', 'executive', 'org_admin', 'hr', 'br
 $role  = (string)$user['role'];
 $orgId = (string)($_SESSION['organization_id'] ?? $user['organization_id'] ?? '');
 
-if ($role === 'super_admin' && !empty($_GET['switch_org'])) {
-    $_SESSION['organization_id'] = (string)$_GET['switch_org'];
-    $orgId = $_SESSION['organization_id'];
+$switchOrg = trim((string)($_GET['switch_org'] ?? ''));
+if ($role === 'super_admin' && $switchOrg !== '') {
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $switchOrg)) {
+        $chkOrg = $pdo->prepare('SELECT id FROM organizations WHERE id = :id LIMIT 1');
+        $chkOrg->execute([':id' => $switchOrg]);
+        $foundOrg = $chkOrg->fetchColumn();
+        if ($foundOrg) {
+            $_SESSION['organization_id'] = (string)$foundOrg;
+            $orgId = $_SESSION['organization_id'];
+        }
+    }
 }
 
 $msg = ''; $err = '';
