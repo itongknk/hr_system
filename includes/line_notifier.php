@@ -2,6 +2,29 @@
 declare(strict_types=1);
 
 
+function hrEncryptLineChannelToken(string $plainToken): string
+{
+    $plainToken = trim($plainToken);
+    if ($plainToken === '') {
+        return '';
+    }
+    if (str_starts_with($plainToken, 'enc:v1:')) {
+        return $plainToken;
+    }
+    $keySrc = defined('LINE_TOKEN_ENC_KEY') ? (string)LINE_TOKEN_ENC_KEY : (string)(getenv('LINE_TOKEN_ENC_KEY') ?: getenv('APP_KEY') ?: '');
+    if ($keySrc === '' || !function_exists('openssl_encrypt')) {
+        throw new RuntimeException('hrEncryptLineChannelToken: missing key or openssl');
+    }
+    $iv  = random_bytes(12);
+    $tag = '';
+    $key = hash('sha256', $keySrc, true);
+    $ct  = openssl_encrypt($plainToken, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    if (!is_string($ct) || $ct === '' || strlen($tag) !== 16) {
+        throw new RuntimeException('hrEncryptLineChannelToken: encrypt failed');
+    }
+    return 'enc:v1:' . base64_encode($iv . $tag . $ct);
+}
+
 function hrDecryptLineChannelToken(string $raw): string
 {
     $raw = trim($raw);
