@@ -17,6 +17,26 @@ require_once $authPath;
 
 header('Content-Type: application/json; charset=UTF-8');
 
+function hrJsonOut(int $status, array $payload): void
+{
+    http_response_code($status);
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function hrIsUuid(string $value): bool
+{
+    return (bool)preg_match(
+        '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
+        $value
+    );
+}
+
+function hrResolveOrgId(array $actor): string
+{
+    return trim((string)($actor['organization_id'] ?? ($_SESSION['organization_id'] ?? '')));
+}
+
 $dbConn = null;
 if (isset($pdo) && $pdo instanceof PDO) {
     $dbConn = $pdo;
@@ -27,9 +47,7 @@ if (isset($pdo) && $pdo instanceof PDO) {
 }
 
 if (!($dbConn instanceof PDO)) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Database connection not initialized']);
-    exit;
+    hrJsonOut(500, ['success' => false, 'message' => 'Database connection not initialized']);
 }
 
 $action = trim((string)($_GET['action'] ?? ''));
@@ -53,27 +71,29 @@ if ($action === 'create_branch') {
 
     $name = mb_substr(trim((string)($_POST['branch_name'] ?? ($jsonBody['branch_name'] ?? ''))), 0, 120);
     if ($name === '') {
-        echo json_encode(['success' => false, 'message' => 'กรุณากรอกชื่อสาขา']);
-        exit;
+        hrJsonOut(400, ['success' => false, 'message' => 'กรุณากรอกชื่อสาขา']);
     }
 
-    $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
-    if ($orgId === '') {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน'], JSON_UNESCAPED_UNICODE);
-        exit;
+    $orgId = hrResolveOrgId($actor);
+    if ($orgId === '' || !hrIsUuid($orgId)) {
+        hrJsonOut(403, ['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน']);
     }
 
     try {
-        $stmt = $dbConn->prepare('INSERT INTO branches (organization_id, name) VALUES (:org_id, :name)');
+        $stmt = $dbConn->prepare(
+            'INSERT INTO branches (organization_id, name) VALUES (:org_id, :name) RETURNING id'
+        );
         $stmt->execute([':org_id' => $orgId, ':name' => $name]);
-        echo json_encode(['success' => true, 'message' => 'บันทึกสาขาสำเร็จ', 'id' => (int)$dbConn->lastInsertId()]);
+        $id = $stmt->fetchColumn();
+        hrJsonOut(200, [
+            'success' => true,
+            'message' => 'บันทึกสาขาสำเร็จ',
+            'id' => $id !== false ? (string)$id : null,
+        ]);
     } catch (Throwable $e) {
         error_log('api create_branch error: ' . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'ไม่สามารถบันทึกสาขาได้']);
+        hrJsonOut(500, ['success' => false, 'message' => 'ไม่สามารถบันทึกสาขาได้']);
     }
-    exit;
 }
 
 if ($action === 'create_department') {
@@ -84,35 +104,38 @@ if ($action === 'create_department') {
     $name      = mb_substr(trim((string)($_POST['dept_name'] ?? ($jsonBody['dept_name'] ?? ''))), 0, 120);
     $branch_id = trim((string)($_POST['branch_id'] ?? ($jsonBody['branch_id'] ?? '')));
 
-    if ($name === '' || $branch_id === '') {
-        echo json_encode(['success' => false, 'message' => 'กรุณากรอกข้อมูลให้ครบถ้วน']);
-        exit;
+    if ($name === '' || $branch_id === '' || !hrIsUuid($branch_id)) {
+        hrJsonOut(400, ['success' => false, 'message' => 'กรุณากรอกข้อมูลหรือรหัสสาขาให้ถูกต้อง']);
     }
 
-    $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
-    if ($orgId === '') {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน'], JSON_UNESCAPED_UNICODE);
-        exit;
+    $orgId = hrResolveOrgId($actor);
+    if ($orgId === '' || !hrIsUuid($orgId)) {
+        hrJsonOut(403, ['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน']);
     }
 
     try {
-        $chkBranch = $dbConn->prepare('SELECT 1 FROM branches WHERE id = :bid AND organization_id = :oid LIMIT 1');
+        $chkBranch = $dbConn->prepare(
+            'SELECT 1 FROM branches WHERE id = :bid AND organization_id = :oid LIMIT 1'
+        );
         $chkBranch->execute([':bid' => $branch_id, ':oid' => $orgId]);
         if (!$chkBranch->fetchColumn()) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => 'ไม่พบสาขาในองค์กรนี้'], JSON_UNESCAPED_UNICODE);
-            exit;
+            hrJsonOut(404, ['success' => false, 'message' => 'ไม่พบสาขาในองค์กรนี้']);
         }
-        $stmt = $dbConn->prepare('INSERT INTO departments (organization_id, branch_id, name) VALUES (:org_id, :branch_id, :name)');
+
+        $stmt = $dbConn->prepare(
+            'INSERT INTO departments (organization_id, branch_id, name) VALUES (:org_id, :branch_id, :name) RETURNING id'
+        );
         $stmt->execute([':org_id' => $orgId, ':branch_id' => $branch_id, ':name' => $name]);
-        echo json_encode(['success' => true, 'message' => 'บันทึกแผนกสำเร็จ', 'id' => (int)$dbConn->lastInsertId()]);
+        $id = $stmt->fetchColumn();
+        hrJsonOut(200, [
+            'success' => true,
+            'message' => 'บันทึกแผนกสำเร็จ',
+            'id' => $id !== false ? (string)$id : null,
+        ]);
     } catch (Throwable $e) {
         error_log('api create_department error: ' . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'ไม่สามารถบันทึกแผนกได้']);
+        hrJsonOut(500, ['success' => false, 'message' => 'ไม่สามารถบันทึกแผนกได้']);
     }
-    exit;
 }
 
 if ($action === 'create_employee') {
@@ -125,12 +148,18 @@ if ($action === 'create_employee') {
     $email     = mb_substr(trim((string)($_POST['email'] ?? ($jsonBody['email'] ?? ''))), 0, 150);
     $rawPass   = (string)($_POST['password'] ?? ($jsonBody['password'] ?? ''));
     $role      = strtolower(trim((string)($_POST['role'] ?? ($jsonBody['role'] ?? 'employee'))));
-    $dept_raw  = $_POST['department_id'] ?? ($jsonBody['department_id'] ?? null);
-    $dept_id   = ($dept_raw !== null && $dept_raw !== '' && is_numeric($dept_raw)) ? (int)$dept_raw : null;
+    $dept_raw  = trim((string)($_POST['department_id'] ?? ($jsonBody['department_id'] ?? '')));
 
     if ($full_name === '' || ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL))) {
-        echo json_encode(['success' => false, 'message' => 'ข้อมูลพนักงานหรืออีเมลไม่ถูกต้อง']);
-        exit;
+        hrJsonOut(400, ['success' => false, 'message' => 'ข้อมูลพนักงานหรืออีเมลไม่ถูกต้อง']);
+    }
+
+    $dept_id = null;
+    if ($dept_raw !== '') {
+        if (!hrIsUuid($dept_raw)) {
+            hrJsonOut(400, ['success' => false, 'message' => 'รหัสแผนกไม่ถูกต้อง']);
+        }
+        $dept_id = $dept_raw;
     }
 
     if (!in_array($role, ['employee', 'manager', 'hr', 'admin'], true)) {
@@ -140,19 +169,29 @@ if ($action === 'create_employee') {
         $role = 'hr';
     }
 
+    $orgId = hrResolveOrgId($actor);
+    if ($orgId === '' || !hrIsUuid($orgId)) {
+        hrJsonOut(403, ['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน']);
+    }
+
     $passwordHash = password_hash($rawPass !== '' ? $rawPass : bin2hex(random_bytes(8)), PASSWORD_BCRYPT);
 
     try {
+        if ($dept_id !== null) {
+            $chkDept = $dbConn->prepare(
+                'SELECT 1 FROM departments WHERE id = :did AND organization_id = :oid LIMIT 1'
+            );
+            $chkDept->execute([':did' => $dept_id, ':oid' => $orgId]);
+            if (!$chkDept->fetchColumn()) {
+                hrJsonOut(404, ['success' => false, 'message' => 'ไม่พบแผนกในองค์กรนี้']);
+            }
+        }
+
         $stmt = $dbConn->prepare(
             'INSERT INTO employees (organization_id, employee_code, full_name, email, role_code, department_id)
-             VALUES (:org_id, :emp_code, :full_name, :email, :role, :department_id)'
+             VALUES (:org_id, :emp_code, :full_name, :email, :role, :department_id)
+             RETURNING id'
         );
-        $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
-        if ($orgId === '') {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน'], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
         $stmt->execute([
             ':org_id'        => $orgId,
             ':emp_code'      => $emp_code !== '' ? $emp_code : null,
@@ -161,13 +200,16 @@ if ($action === 'create_employee') {
             ':role'          => $role,
             ':department_id' => $dept_id,
         ]);
-        echo json_encode(['success' => true, 'message' => 'เพิ่มพนักงานเรียบร้อยแล้ว', 'id' => (int)$dbConn->lastInsertId()]);
+        $id = $stmt->fetchColumn();
+        hrJsonOut(200, [
+            'success' => true,
+            'message' => 'เพิ่มพนักงานเรียบร้อยแล้ว',
+            'id' => $id !== false ? (string)$id : null,
+        ]);
     } catch (Throwable $e) {
         error_log('api create_employee error: ' . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการเพิ่มพนักงาน']);
+        hrJsonOut(500, ['success' => false, 'message' => 'เกิดข้อผิดพลาดในการเพิ่มพนักงาน']);
     }
-    exit;
 }
 
 if ($action === 'update_leave') {
@@ -175,36 +217,40 @@ if ($action === 'update_leave') {
         ? checkAccess(['admin', 'hr', 'manager'], $dbConn, true)
         : (function_exists('requireEmployeeAuth') ? requireEmployeeAuth($dbConn, true) : []);
 
-    $leave_id = max(0, (int)($jsonBody['id'] ?? ($_POST['id'] ?? 0)));
+    $leave_id = trim((string)($jsonBody['id'] ?? ($_POST['id'] ?? '')));
     $status   = strtolower(trim((string)($jsonBody['status'] ?? ($_POST['status'] ?? ''))));
 
-    if ($leave_id <= 0 || !in_array($status, ['approved', 'rejected'], true)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'ข้อมูลไม่ถูกต้อง']);
-        exit;
+    if ($leave_id === '' || !hrIsUuid($leave_id) || !in_array($status, ['approved', 'rejected'], true)) {
+        hrJsonOut(400, ['success' => false, 'message' => 'ข้อมูลไม่ถูกต้อง']);
+    }
+
+    $orgId = hrResolveOrgId($actor);
+    if ($orgId === '' || !hrIsUuid($orgId)) {
+        hrJsonOut(403, ['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน']);
     }
 
     $approvedBy = $actor['id'] ?? ($_SESSION['user']['id'] ?? null);
 
     try {
-        $stmt = $dbConn->prepare('UPDATE leave_requests SET status = :status, approved_by = :approved_by WHERE id = :id AND organization_id = :organization_id');
-        $orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
-        if ($orgId === '') { http_response_code(403); echo json_encode(['success' => false, 'message' => 'Forbidden']); exit; }
+        $stmt = $dbConn->prepare(
+            'UPDATE leave_requests
+             SET status = :status, approved_by = :approved_by
+             WHERE id = :id AND organization_id = :organization_id'
+        );
         $stmt->execute([
             ':status'          => $status,
             ':approved_by'     => $approvedBy,
             ':id'              => $leave_id,
             ':organization_id' => $orgId,
         ]);
-        if ($stmt->rowCount() === 0) { http_response_code(404); echo json_encode(['success' => false, 'message' => 'ไม่พบคำขอลาในองค์กรนี้'], JSON_UNESCAPED_UNICODE); exit; }
-        echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะสำเร็จ'], JSON_UNESCAPED_UNICODE);
+        if ($stmt->rowCount() === 0) {
+            hrJsonOut(404, ['success' => false, 'message' => 'ไม่พบคำขอลาในองค์กรนี้']);
+        }
+        hrJsonOut(200, ['success' => true, 'message' => 'อัปเดตสถานะสำเร็จ']);
     } catch (Throwable $e) {
         error_log('api update_leave error: ' . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'ไม่สามารถอัปเดตสถานะได้']);
+        hrJsonOut(500, ['success' => false, 'message' => 'ไม่สามารถอัปเดตสถานะได้']);
     }
-    exit;
 }
 
-http_response_code(400);
-echo json_encode(['success' => false, 'message' => 'Invalid Action']);
+hrJsonOut(400, ['success' => false, 'message' => 'Invalid Action']);
