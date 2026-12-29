@@ -138,6 +138,7 @@ if ($role === 'super_admin') {
         <?php endif; ?>
         <?php if (in_array($role, ['super_admin', 'org_admin', 'hr'], true)): ?>
             <a href="org_settings.php" class="btn btn-primary btn-sm">ตั้งค่าองค์กร / อนุมัติพนักงาน</a>
+        <?php if (in_array($role, ['super_admin', 'org_admin'], true)): ?><a href="drive_settings.php" class="btn btn-outline-primary btn-sm">ตั้งค่า Google Drive</a><?php endif; ?>
         <?php endif; ?>
         <a href="../user/timeclock.php" class="btn btn-success btn-sm">ลงเวลาของฉัน</a>
         <a href="../user/leave_request.php" class="btn btn-outline-primary btn-sm">ยื่นใบลา</a>
