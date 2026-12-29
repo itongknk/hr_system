@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/line_notifier.php';
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 
@@ -138,7 +139,8 @@ foreach (($data['events'] ?? []) as $event) {
         $messages[] = ['type' => 'text', 'text' => 'System error: ' . $e->getMessage()];
     }
 
-    $token = getLineEnv('LINE_CHANNEL_ACCESS_TOKEN');
+    $orgToken = (!empty($resolvedOrgId) && function_exists('hrResolveLineToken')) ? hrResolveLineToken($pdo, (string)$resolvedOrgId) : '';
+    $token = $orgToken !== '' ? $orgToken : getLineEnv('LINE_CHANNEL_ACCESS_TOKEN');
     if (!empty($messages) && $token !== '') {
         $payload = json_encode(['replyToken' => $replyToken, 'messages' => $messages], JSON_UNESCAPED_UNICODE);
         $ch = curl_init('https://' . 'api.line.me/v2/bot/message/reply');
