@@ -108,8 +108,14 @@ function getCurrentUser(?PDO $pdo = null): ?array
     }
 
     try {
-        $stmt = $pdo->prepare('SELECT * FROM employees WHERE line_user_id = :line_id LIMIT 1');
-        $stmt->execute([':line_id' => $lineUserId]);
+        $sessOrg = trim((string)($_SESSION['organization_id'] ?? ''));
+        if ($sessOrg !== '') {
+            $stmt = $pdo->prepare('SELECT * FROM employees WHERE line_user_id = :line_id AND organization_id = :oid LIMIT 1');
+            $stmt->execute([':line_id' => $lineUserId, ':oid' => $sessOrg]);
+        } else {
+            $stmt = $pdo->prepare("SELECT * FROM employees WHERE line_user_id = :line_id ORDER BY CASE WHEN LOWER(COALESCE(status,'')) = 'active' THEN 0 ELSE 1 END, created_at DESC LIMIT 1");
+            $stmt->execute([':line_id' => $lineUserId]);
+        }
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$user) {
             return null;
