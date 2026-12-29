@@ -4,7 +4,8 @@ require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
 
 $actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr']);
-$orgId = (string)($_SESSION['organization_id'] ?? $actor['organization_id'] ?? '');
+$orgId = trim((string)($_SESSION['organization_id'] ?? $actor['organization_id'] ?? ''));
+if ($orgId === '') { http_response_code(403); exit('Forbidden: missing organization scope'); }
 $msg = ''; $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_bulk'])) {

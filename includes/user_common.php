@@ -122,8 +122,9 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
         $cCode = trim((string)($cand['employee_code'] ?? ''));
 
         if ($cLine !== '') {
-            $stmt = $pdo->prepare('SELECT * FROM `employees` WHERE TRIM(`line_user_id`) = :lid LIMIT 1');
-            $stmt->execute([':lid' => $cLine]);
+            if ($ucOrg !== '') { $stmt = $pdo->prepare("SELECT * FROM employees WHERE TRIM(line_user_id) = :lid AND organization_id = :oid LIMIT 1"); $stmt->execute([':lid' => $stmt = $pdo->prepare('SELECT * FROM employees WHERE TRIM(line_user_id) = :lid');
+            $stmt->execute([':lid' => $cLine]);, ':oid' => $ucOrg]); } else { $stmt = $pdo->prepare("SELECT * FROM employees WHERE TRIM(line_user_id) = :lid ORDER BY CASE WHEN LOWER(COALESCE(status,'')) = 'active' THEN 0 ELSE 1 END, created_at DESC LIMIT 1"); $stmt->execute([':lid' => $stmt = $pdo->prepare('SELECT * FROM employees WHERE TRIM(line_user_id) = :lid');
+            $stmt->execute([':lid' => $cLine]);]); }
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($row)) {
                 $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
@@ -163,8 +164,9 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
     $sessCode  = trim((string)($_SESSION['employee_code'] ?? ''));
 
     if ($sessLine !== '') {
-        $stmt = $pdo->prepare('SELECT * FROM `employees` WHERE TRIM(`line_user_id`) = :lid LIMIT 1');
-        $stmt->execute([':lid' => $sessLine]);
+        if ($ucOrg !== '') { $stmt = $pdo->prepare("SELECT * FROM employees WHERE TRIM(line_user_id) = :lid AND organization_id = :oid LIMIT 1"); $stmt->execute([':lid' => $stmt = $pdo->prepare('SELECT * FROM employees WHERE TRIM(line_user_id) = :lid');
+        $stmt->execute([':lid' => $sessLine]);, ':oid' => $ucOrg]); } else { $stmt = $pdo->prepare("SELECT * FROM employees WHERE TRIM(line_user_id) = :lid ORDER BY CASE WHEN LOWER(COALESCE(status,'')) = 'active' THEN 0 ELSE 1 END, created_at DESC LIMIT 1"); $stmt->execute([':lid' => $stmt = $pdo->prepare('SELECT * FROM employees WHERE TRIM(line_user_id) = :lid');
+        $stmt->execute([':lid' => $sessLine]);]); }
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
             $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
