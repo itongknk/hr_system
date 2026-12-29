@@ -160,7 +160,7 @@ if ($action === 'update_leave') {
     $approvedBy = $actor['id'] ?? ($_SESSION['user']['id'] ?? null);
 
     try {
-        $stmt = $dbConn->prepare('UPDATE leave_requests SET status = :status, approved_by = :approved_by WHERE id = :id');
+        $stmt = $dbConn->prepare('UPDATE leave_requests SET status = :status, approved_by = :approved_by WHERE id = :id AND organization_id = :organization_id');
         $stmt->execute([
             ':status'      => $status,
             ':approved_by' => $approvedBy,

@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
 }
 
 // ดึงคำขอลาทั้งหมด
-$requests = $pdo->query("SELECT * FROM leave_requests ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+$stReq = $pdo->prepare("SELECT * FROM leave_requests WHERE organization_id = ? ORDER BY id DESC"); $stReq->execute([$orgId]); $requests = $stReq->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
 <html lang="th">
