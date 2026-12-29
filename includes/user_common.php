@@ -118,7 +118,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
 
     foreach ($candidates as $cand) {
         $cLine = $hasLineId ? trim((string)($cand['line_user_id'] ?? '')) : '';
-        $cId   = (int)($cand['id'] ?? 0);
+        $cId = trim((string)($cand['id'] ?? ''));
         $cCode = trim((string)($cand['employee_code'] ?? ''));
 
         if ($cLine !== '') {
@@ -132,7 +132,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($row)) {
                 $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
-                $_SESSION['employee_id']  = (int)$row['id'];
+                $_SESSION['employee_id'] = (string)$row['id'];
                 return $row;
             }
         }
@@ -144,7 +144,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
                 if ($hasLineId && !empty($row['line_user_id'])) {
                     $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
                 }
-                $_SESSION['employee_id'] = (int)$row['id'];
+                $_SESSION['employee_id'] = (string)$row['id'];
                 return $row;
             }
         }
@@ -156,7 +156,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
                 if ($hasLineId && !empty($row['line_user_id'])) {
                     $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
                 }
-                $_SESSION['employee_id'] = (int)$row['id'];
+                $_SESSION['employee_id'] = (string)$row['id'];
                 return $row;
             }
         }
@@ -164,7 +164,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
 
     // ค้นหาจาก Session หลักของระบบ (register.php / auth_check.php ใช้ $_SESSION['line_user_id'])
     $sessLine  = $hasLineId ? trim((string)($_SESSION['line_user_id'] ?? $_SESSION['pending_line_user_id'] ?? '')) : '';
-    $sessEmpId = (int)($_SESSION['employee_id'] ?? $_SESSION['user_id'] ?? 0);
+    $sessEmpId = trim((string)($_SESSION['employee_id'] ?? $_SESSION['user_id'] ?? ''));
     $sessCode  = trim((string)($_SESSION['employee_code'] ?? ''));
 
     if ($sessLine !== '') {
@@ -178,7 +178,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
             $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
-            $_SESSION['employee_id']  = (int)$row['id'];
+            $_SESSION['employee_id'] = (string)$row['id'];
             return $row;
         }
     }
@@ -190,7 +190,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
             if ($hasLineId && !empty($row['line_user_id'])) {
                 $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
             }
-            $_SESSION['employee_id'] = (int)$row['id'];
+            $_SESSION['employee_id'] = (string)$row['id'];
             return $row;
         }
     }
@@ -202,7 +202,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
             if ($hasLineId && !empty($row['line_user_id'])) {
                 $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
             }
-            $_SESSION['employee_id'] = (int)$row['id'];
+            $_SESSION['employee_id'] = (string)$row['id'];
             return $row;
         }
     }
@@ -219,7 +219,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
             if ($hasLineId && !empty($row['line_user_id'])) {
                 $_SESSION['line_user_id'] = trim((string)$row['line_user_id']);
             }
-            $_SESSION['employee_id'] = (int)$row['id'];
+            $_SESSION['employee_id'] = (string)$row['id'];
             return $row;
         }
     }

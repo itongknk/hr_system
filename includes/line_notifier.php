@@ -1,6 +1,33 @@
 <?php
 declare(strict_types=1);
 
+
+function hrDecryptLineChannelToken(string $raw): string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return '';
+    }
+    if (!str_starts_with($raw, 'enc:v1:')) {
+        return $raw;
+    }
+    $keySrc = defined('LINE_TOKEN_ENC_KEY') ? (string)LINE_TOKEN_ENC_KEY : (string)(getenv('LINE_TOKEN_ENC_KEY') ?: getenv('APP_KEY') ?: '');
+    if ($keySrc === '' || !function_exists('openssl_decrypt')) {
+        error_log('hrDecryptLineChannelToken: missing key or openssl');
+        return '';
+    }
+    $blob = base64_decode(substr($raw, 7), true);
+    if ($blob === false || strlen($blob) < 29) {
+        return '';
+    }
+    $iv  = substr($blob, 0, 12);
+    $tag = substr($blob, 12, 16);
+    $ct  = substr($blob, 28);
+    $key = hash('sha256', $keySrc, true);
+    $pt  = openssl_decrypt($ct, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    return is_string($pt) ? trim($pt) : '';
+}
+
 function hrResolveLineToken(PDO $pdo, ?string $orgId): string
 {
     $token = defined('LINE_CHANNEL_ACCESS_TOKEN') ? trim((string)LINE_CHANNEL_ACCESS_TOKEN) : '';
@@ -22,7 +49,7 @@ function hrResolveLineToken(PDO $pdo, ?string $orgId): string
             );
             $st->execute([':oid' => $orgId]);
             $orgToken = trim((string)$st->fetchColumn());
-            if ($orgToken !== '') { $token = $orgToken; }
+            $decToken = hrDecryptLineChannelToken($orgToken); if ($decToken !== '') { $token = $decToken; }
         } catch (Throwable $e) {
             error_log('hrResolveLineToken error: ' . $e->getMessage());
         }
