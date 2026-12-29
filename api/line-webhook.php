@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/../includes/line_notifier.php';
 declare(strict_types=1);
+require_once __DIR__ . '/../includes/line_notifier.php';
 require_once __DIR__ . '/../includes/config.php';
 
 function getLineEnv(string $key): string {
