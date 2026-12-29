@@ -591,12 +591,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $leaveId = (int)$_POST['leave_id'];
             $action  = (string)$_POST['leave_action'];
             $lrCols  = dbGetColumns($pdo, 'leave_requests');
+            $orgId = (string)($orgId ?? $_SESSION['organization_id'] ?? '');
+            if ($orgId === '') { http_response_code(403); exit('Forbidden'); }
             $hasMgr  = in_array('manager_status', $lrCols, true);
             $hasHr   = in_array('hr_status', $lrCols, true);
             $hasSt   = in_array('status', $lrCols, true);
 
             if ($action === 'approve_manager' && $is_manager && $hasMgr) {
-                $pdo->prepare("UPDATE `leave_requests` SET `manager_status` = 'Approved' WHERE `id` = :id")->execute([':id' => $leaveId]);
+                $pdo->prepare("UPDATE `leave_requests` SET `manager_status` = 'Approved' WHERE `id` = :id AND `organization_id` = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
             } elseif ($action === 'approve_hr' && $is_admin_or_hr) {
                 $sets = [];
                 if ($hasHr) {
@@ -606,7 +608,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sets[] = "`status` = 'Approved'";
                 }
                 if (!empty($sets)) {
-                    $pdo->prepare("UPDATE `leave_requests` SET " . implode(', ', $sets) . " WHERE `id` = :id")->execute([':id' => $leaveId]);
+                    $pdo->prepare("UPDATE `leave_requests` SET " . implode(', ', $sets) . " WHERE `id` = :id AND `organization_id` = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
                 }
             } elseif ($action === 'reject_leave' && ($is_manager || $is_admin_or_hr)) {
                 $sets = [];
@@ -617,7 +619,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sets[] = "`hr_status` = 'Rejected'";
                 }
                 if (!empty($sets)) {
-                    $pdo->prepare("UPDATE `leave_requests` SET " . implode(', ', $sets) . " WHERE `id` = :id")->execute([':id' => $leaveId]);
+                    $pdo->prepare("UPDATE `leave_requests` SET " . implode(', ', $sets) . " WHERE `id` = :id AND `organization_id` = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
                 }
             }
             header('Location: index.php?tab=leave-panel&msg=leave_updated');

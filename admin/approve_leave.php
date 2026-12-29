@@ -99,11 +99,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
 
                 // ตัดโควต้าอัตโนมัติในตาราง employees
                 if (strpos($leaveType, 'ป่วย') !== false) {
-                    $pdo->prepare("UPDATE employees SET sick_leave_quota = GREATEST(0, sick_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId]);
+                    $pdo->prepare("UPDATE employees SET sick_leave_quota = GREATEST(0, sick_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId, $orgId]);
                 } elseif (strpos($leaveType, 'กิจ') !== false) {
-                    $pdo->prepare("UPDATE employees SET personal_leave_quota = GREATEST(0, personal_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId]);
+                    $pdo->prepare("UPDATE employees SET personal_leave_quota = GREATEST(0, personal_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId, $orgId]);
                 } elseif (strpos($leaveType, 'พักร้อน') !== false) {
-                    $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId]);
+                    $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId, $orgId]);
                 }
 
                 $msg = "🎉 HR อนุมัติขั้นที่ 2 สำเร็จ! ระบบได้หักโควต้าวันลาและล็อกรายการ (Locked) เรียบร้อยแล้ว";

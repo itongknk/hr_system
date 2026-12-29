@@ -1,4 +1,10 @@
 <?php
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/auth.php';
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'branch_manager', 'manager']);
+$orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
+if ($orgId === '') { http_response_code(403); exit('Forbidden'); }
+
 ini_set('display_errors', 0);
 error_reporting(0);
 

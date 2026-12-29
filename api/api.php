@@ -161,10 +161,13 @@ if ($action === 'update_leave') {
 
     try {
         $stmt = $dbConn->prepare('UPDATE leave_requests SET status = :status, approved_by = :approved_by WHERE id = :id AND organization_id = :organization_id');
+        $orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
+        if ($orgId === '') { http_response_code(403); echo json_encode(['success' => false, 'message' => 'Forbidden']); exit; }
         $stmt->execute([
-            ':status'      => $status,
-            ':approved_by' => $approvedBy,
-            ':id'          => $leave_id,
+            ':status'          => $status,
+            ':approved_by'     => $approvedBy,
+            ':id'              => $leave_id,
+            ':organization_id' => $orgId,
         ]);
         echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะสำเร็จ']);
     } catch (Throwable $e) {
