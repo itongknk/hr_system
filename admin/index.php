@@ -357,7 +357,7 @@ function buildReportDataset(
         $quotaTable = dbTableExists($pdo, 'employee_leave_quotas') ? 'employee_leave_quotas' : (dbTableExists($pdo, 'leave_quotas') ? 'leave_quotas' : '');
         $quotaMap = [];
         if ($quotaTable !== '') {
-            foreach (safeFetchAll($pdo, "SELECT * FROM `{$quotaTable}`") as $qRow) {
+            foreach (safeFetchAll($pdo, "SELECT * FROM `{$quotaTable}` WHERE organization_id = :oid", [':oid' => $orgId]) as $qRow) {
                 $uidKey = (string)($qRow['line_user_id'] ?? $qRow['employee_id'] ?? '');
                 $ltKey  = (string)($qRow['leave_type'] ?? $qRow['type_name'] ?? '');
                 if ($uidKey !== '' && $ltKey !== '') {
@@ -366,7 +366,7 @@ function buildReportDataset(
             }
         }
         $usedMap = [];
-        foreach (safeFetchAll($pdo, "SELECT line_user_id, leave_type, COUNT(*) AS cnt FROM `leave_requests` WHERE LOWER(COALESCE(status, '')) != 'rejected' AND start_date >= :s AND end_date <= :e GROUP BY line_user_id, leave_type", [':s' => $startDate, ':e' => $endDate]) as $uRow) {
+        foreach (safeFetchAll($pdo, "SELECT line_user_id, leave_type, COUNT(*) AS cnt FROM `leave_requests` WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) != 'rejected' AND start_date >= :s AND end_date <= :e GROUP BY line_user_id, leave_type", [':oid' => $orgId, ':s' => $startDate, ':e' => $endDate]) as $uRow) {
             $usedMap[(string)$uRow['line_user_id']][(string)$uRow['leave_type']] = (float)$uRow['cnt'];
         }
 
@@ -1193,7 +1193,7 @@ if (dbTableExists($pdo, 'leave_requests')) {
     if ($hasStatus) {
         $pendWhere .= ($pendWhere !== '' ? ' AND ' : 'WHERE ') . "LOWER(COALESCE(lr.status, '')) != 'rejected'";
     }
-    $pending_leaves_count = (int)safeFetchColumn($pdo, "SELECT COUNT(*) FROM `leave_requests` lr {$pendWhere}", [], 0);
+    $pendOrgClause = ($pendWhere !== '' ? ' AND ' : 'WHERE ') . 'lr.organization_id = :oid'; $pending_leaves_count = (int)safeFetchColumn($pdo, "SELECT COUNT(*) FROM `leave_requests` lr {$pendWhere} {$pendOrgClause}", [':oid' => $orgId], 0);
 
     $filterConds  = [];
     $filterParams = [];
@@ -1274,7 +1274,7 @@ $settings_audit_logs = dbTableExists($pdo, 'settings_audit_logs')
 
 $allEmployeeQuotas = [];
 if ($quotaTable !== '') {
-    foreach (safeFetchAll($pdo, "SELECT * FROM `{$quotaTable}`") as $qRow) {
+    foreach (safeFetchAll($pdo, "SELECT * FROM `{$quotaTable}` WHERE organization_id = :oid", [':oid' => $orgId]) as $qRow) {
         $uidKey = (string)($qRow['line_user_id'] ?? $qRow['employee_id'] ?? '');
         $ltKey  = (string)($qRow['leave_type'] ?? $qRow['type_name'] ?? '');
         $qVal   = $qRow['quota_days'] ?? $qRow['days'] ?? 0;
@@ -1312,7 +1312,7 @@ $todayClockIn = dbTableExists($pdo, 'time_logs')
     ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM `time_logs` tl WHERE {$tlSummarySchema['date_expr']} = :d", [':d' => $todayStr], 0)
     : 0;
 $todayLeaves  = dbTableExists($pdo, 'leave_requests')
-    ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM `leave_requests` WHERE LOWER(COALESCE(status, '')) = 'approved' AND start_date <= :d AND end_date >= :d", [':d' => $todayStr], 0)
+    ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM `leave_requests` WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) = 'approved' AND start_date <= :d AND end_date >= :d", [':oid' => $orgId, ':d' => $todayStr], 0)
     : 0;
 
 $report_type   = trim((string)($_GET['type'] ?? ''));
