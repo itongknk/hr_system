@@ -25,7 +25,7 @@ class ReportAndDriveService
                     }
                 }
             } else {
-                $stmt = $this->pdo->query("SHOW COLUMNS FROM `time_logs`");
+                $stmt = $this->pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='time_logs'");
                 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     if (!empty($row['Field'])) {
                         $cols[] = (string)$row['Field'];
@@ -100,7 +100,7 @@ class ReportAndDriveService
                     {$schema['time_expr']} AS check_time,
                     {$schema['status_expr']} AS status
                 FROM time_logs t
-                LEFT JOIN employees e ON e.line_user_id = t.line_user_id
+                LEFT JOIN employees e ON e.id = t.employee_id AND e.organization_id = t.organization_id
                 WHERE {$schema['date_expr']} BETWEEN :start_date AND :end_date";
         $params = [
             ':start_date' => $startDate,
@@ -129,25 +129,32 @@ class ReportAndDriveService
     public function recordExportLog(array $entry): void
     {
         try {
+            $orgId = $entry['organization_id'] ?? ($_SESSION['organization_id'] ?? null);
+            $orgId = ($orgId !== null && trim((string)$orgId) !== '') ? (string)$orgId : null;
+
+            $reqById = $entry['requested_by_id'] ?? ($_SESSION['employee_id'] ?? null);
+            $reqById = ($reqById !== null && $reqById !== '') ? (int)$reqById : null;
+
+            $reportType = (string)($entry['report_type'] ?? $entry['report_code'] ?? 'RPT_ATT_LOG');
+
+            $meta = is_array($entry['filter_params'] ?? null) ? $entry['filter_params'] : [];
+            foreach (['requested_by_line_user_id', 'actor_role', 'branch_scope', 'file_format', 'row_count', 'delivery_target', 'google_drive_file_id', 'google_drive_web_link', 'status', 'error_message'] as $k) {
+                if (array_key_exists($k, $entry) && $entry[$k] !== null && $entry[$k] !== '') {
+                    $meta[$k] = $entry[$k];
+                }
+            }
+
             $stmt = $this->pdo->prepare(
                 "INSERT INTO report_export_logs
-                 (report_code, requested_by_line_user_id, actor_role, branch_scope, filter_params_json, file_format, row_count, delivery_target, google_drive_file_id, google_drive_web_link, status, error_message)
+                 (organization_id, requested_by_id, report_type, filters_json)
                  VALUES
-                 (:report_code, :user_id, :role, :branch_scope, :filters, :file_format, :row_count, :delivery_target, :drive_file_id, :drive_web_link, :status, :error_message)"
+                 (:organization_id, :requested_by_id, :report_type, :filters_json)"
             );
             $stmt->execute([
-                ':report_code'     => (string)($entry['report_code'] ?? 'RPT_ATT_LOG'),
-                ':user_id'         => (string)($entry['requested_by_line_user_id'] ?? ''),
-                ':role'            => (string)($entry['actor_role'] ?? 'employee'),
-                ':branch_scope'    => $entry['branch_scope'] ?? null,
-                ':filters'         => isset($entry['filter_params']) ? json_encode($entry['filter_params'], JSON_UNESCAPED_UNICODE) : null,
-                ':file_format'     => (string)($entry['file_format'] ?? 'csv'),
-                ':row_count'       => (int)($entry['row_count'] ?? 0),
-                ':delivery_target' => (string)($entry['delivery_target'] ?? 'download'),
-                ':drive_file_id'   => $entry['google_drive_file_id'] ?? null,
-                ':drive_web_link'  => $entry['google_drive_web_link'] ?? null,
-                ':status'          => (string)($entry['status'] ?? 'success'),
-                ':error_message'   => $entry['error_message'] ?? null,
+                ':organization_id' => $orgId,
+                ':requested_by_id' => $reqById,
+                ':report_type'     => $reportType,
+                ':filters_json'    => json_encode($meta, JSON_UNESCAPED_UNICODE),
             ]);
         } catch (Throwable $e) {
             error_log('recordExportLog error: ' . $e->getMessage());

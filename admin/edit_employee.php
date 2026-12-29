@@ -27,40 +27,34 @@ function normalizeEmpRole(string $role): string {
 }
 
 if (!function_exists('dbTableExists')) {
-    function dbTableExists(PDO $pdo, string $tableName): bool {
-        try {
-            $stmt = $pdo->prepare("SHOW TABLES LIKE :t");
-            $stmt->execute([':t' => $tableName]);
-            return (bool)$stmt->fetchColumn();
-        } catch (Throwable $e) {
-            return false;
-        }
+function dbTableExists(PDO $pdo, string $tableName): bool {
+    try {
+        $stmt = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = :t LIMIT 1");
+        $stmt->execute([':t' => $tableName]);
+        return (bool)$stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
     }
+}
 }
 
+
 if (!function_exists('dbGetColumns')) {
-    function dbGetColumns(PDO $pdo, string $tableName): array {
-        if (!dbTableExists($pdo, $tableName)) {
-            return [];
-        }
-        try {
-            $stmt = $pdo->query("SHOW COLUMNS FROM `" . str_replace('`', '', $tableName) . "`");
-            $cols = [];
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                if (!empty($row['Field'])) {
-                    $cols[] = (string)$row['Field'];
-                }
-            }
-            return $cols;
-        } catch (Throwable $e) {
-            return [];
-        }
+function dbGetColumns(PDO $pdo, string $tableName): array {
+    try {
+        $stmt = $pdo->prepare("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = :t");
+        $stmt->execute([':t' => $tableName]);
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) {
+        return [];
     }
 }
+}
+
 
 $actor = $currentAuthUser ?? (function_exists('getCurrentUser') ? getCurrentUser($pdo) : null);
 $actorRole = normalizeEmpRole((string)($actor['role'] ?? $_SESSION['role'] ?? 'employee'));
-if (!in_array($actorRole, ['admin', 'hr', 'manager'], true)) {
+if (!in_array($actorRole, ['admin', 'hr', 'manager', 'super_admin'], true)) {
     http_response_code(403);
     exit('คุณไม่มีสิทธิ์เข้าถึงหน้าแก้ไขข้อมูลพนักงาน');
 }
@@ -70,14 +64,14 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf = $_SESSION['csrf_token'];
 
-$empId = isset($_GET['id']) ? (int)$_GET['id'] : (int)($_POST['id'] ?? 0);
-if ($empId <= 0) {
+$empId = trim((string)($_GET['id'] ?? $_POST['id'] ?? ''));
+if ($empId === '' || !preg_match('/^[a-zA-Z0-9_-]{1,64}$/', $empId)) {
     http_response_code(400);
     exit('ไม่พบรหัสพนักงาน');
 }
 
-$stmt = $pdo->prepare("SELECT * FROM `employees` WHERE `id` = :id LIMIT 1");
-$stmt->execute([':id' => $empId]);
+$stmt = $pdo->prepare("SELECT * FROM employees WHERE id = :id AND organization_id = :oid LIMIT 1");
+$stmt->execute([':id' => $empId, ':oid' => $orgId]);
 $employee = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$employee) {
@@ -85,7 +79,7 @@ if (!$employee) {
     exit('ไม่พบข้อมูลพนักงานในระบบ');
 }
 
-$isAdminOrHr = in_array($actorRole, ['admin', 'hr'], true);
+$isAdminOrHr = in_array($actorRole, ['admin', 'hr', 'super_admin'], true);
 if (!$isAdminOrHr) {
     $actorBranch = trim((string)($actor['branch'] ?? $_SESSION['branch'] ?? ''));
     $empBranch   = trim((string)($employee['branch'] ?? ''));
@@ -124,8 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : normalizeEmpRole((string)($employee['role'] ?? 'employee'));
 
         $branchName = '';
-        if ($defaultBranchId !== null && dbTableExists($pdo, 'branch_locations')) {
-            $bStmt = $pdo->prepare("SELECT `branch_name` FROM `branch_locations` WHERE `id` = :bid LIMIT 1");
+        if ($defaultBranchId !== null && dbTableExists($pdo, 'branches')) {
+            $bStmt = $pdo->prepare("SELECT branch_name FROM branches WHERE id = :bid LIMIT 1");
             $bStmt->execute([':bid' => $defaultBranchId]);
             $branchName = (string)($bStmt->fetchColumn() ?: '');
         }
@@ -137,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->beginTransaction();
 
                 $empCols = dbGetColumns($pdo, 'employees');
-                $updateSets = ["`full_name` = :full_name", "`status` = :status"];
+                $updateSets = ["full_name = :full_name", "status = :status"];
                 $params = [
                     ':full_name' => $fullName,
                     ':status'    => $status,
@@ -145,48 +139,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ];
 
                 if (in_array('employee_code', $empCols, true)) {
-                    $updateSets[] = "`employee_code` = :employee_code";
+                    $updateSets[] = "employee_code = :employee_code";
                     $params[':employee_code'] = ($employeeCode !== '' ? $employeeCode : null);
                 }
                 if (in_array('job_title', $empCols, true)) {
-                    $updateSets[] = "`job_title` = :job_title";
+                    $updateSets[] = "job_title = :job_title";
                     $params[':job_title'] = ($jobTitle !== '' ? $jobTitle : null);
                 }
                 if (in_array('department', $empCols, true)) {
-                    $updateSets[] = "`department` = :department";
+                    $updateSets[] = "department = :department";
                     $params[':department'] = $department;
                 }
                 if (in_array('default_branch_id', $empCols, true)) {
-                    $updateSets[] = "`default_branch_id` = :default_branch_id";
+                    $updateSets[] = "default_branch_id = :default_branch_id";
                     $params[':default_branch_id'] = $defaultBranchId;
                 }
                 if (in_array('branch', $empCols, true)) {
-                    $updateSets[] = "`branch` = :branch";
+                    $updateSets[] = "branch = :branch";
                     $params[':branch'] = $branchName;
                 }
                 if (in_array('shift_id', $empCols, true)) {
-                    $updateSets[] = "`shift_id` = :shift_id";
+                    $updateSets[] = "shift_id = :shift_id";
                     $params[':shift_id'] = $shiftId;
                 }
                 if (in_array('enforce_gps', $empCols, true)) {
-                    $updateSets[] = "`enforce_gps` = :enforce_gps";
+                    $updateSets[] = "enforce_gps = :enforce_gps";
                     $params[':enforce_gps'] = $enforceGps;
                 }
                 if (in_array('allow_multi_branch', $empCols, true)) {
-                    $updateSets[] = "`allow_multi_branch` = :allow_multi_branch";
+                    $updateSets[] = "allow_multi_branch = :allow_multi_branch";
                     $params[':allow_multi_branch'] = $allowMultiBr;
                 }
                 if (in_array('role', $empCols, true) && $isAdminOrHr) {
-                    $updateSets[] = "`role` = :role";
+                    $updateSets[] = '"role" = :role';
                     $params[':role'] = $newRole;
                 }
 
-                $pdo->prepare("UPDATE `employees` SET " . implode(', ', $updateSets) . " WHERE `id` = :id")->execute($params);
+                $pdo->prepare("UPDATE employees SET " . implode(', ', $updateSets) . " WHERE id = :id AND organization_id = :oid")->execute($params);
 
                 if (dbTableExists($pdo, 'employee_allowed_branches')) {
-                    $pdo->prepare("DELETE FROM `employee_allowed_branches` WHERE `employee_id` = :eid")->execute([':eid' => $empId]);
+                    $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :eid")->execute([':eid' => $empId]);
                     if (!empty($_POST['allowed_branch_ids']) && is_array($_POST['allowed_branch_ids'])) {
-                        $insB = $pdo->prepare("INSERT INTO `employee_allowed_branches` (`employee_id`, `branch_id`) VALUES (:eid, :bid)");
+                        $insB = $pdo->prepare("INSERT INTO employee_allowed_branches (employee_id, branch_id) VALUES (:eid, :bid)");
                         foreach (array_unique(array_map('intval', $_POST['allowed_branch_ids'])) as $bid) {
                             if ($bid > 0) {
                                 $insB->execute([':eid' => $empId, ':bid' => $bid]);
@@ -196,9 +190,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if (dbTableExists($pdo, 'employee_allowed_shifts')) {
-                    $pdo->prepare("DELETE FROM `employee_allowed_shifts` WHERE `employee_id` = :eid")->execute([':eid' => $empId]);
+                    $pdo->prepare("DELETE FROM employee_allowed_shifts WHERE employee_id = :eid")->execute([':eid' => $empId]);
                     if (!empty($_POST['allowed_shift_ids']) && is_array($_POST['allowed_shift_ids'])) {
-                        $insS = $pdo->prepare("INSERT INTO `employee_allowed_shifts` (`employee_id`, `shift_id`) VALUES (:eid, :sid)");
+                        $insS = $pdo->prepare("INSERT INTO employee_allowed_shifts (employee_id, shift_id) VALUES (:eid, :sid)");
                         foreach (array_unique(array_map('intval', $_POST['allowed_shift_ids'])) as $sid) {
                             if ($sid > 0) {
                                 $insS->execute([':eid' => $empId, ':sid' => $sid]);
@@ -212,8 +206,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $uidVal = ($uidCol === 'employee_id') ? (string)$empId : (string)$employee['line_user_id'];
                     $ltCol  = in_array('leave_type', $quotaCols, true) ? 'leave_type' : 'type_name';
 
-                    $pdo->prepare("DELETE FROM `{$quotaTable}` WHERE `{$uidCol}` = :uid")->execute([':uid' => $uidVal]);
-                    $insQ = $pdo->prepare("INSERT INTO `{$quotaTable}` (`{$uidCol}`, `{$ltCol}`, `{$quotaCol}`) VALUES (:uid, :lt, :d)");
+                    $pdo->prepare("DELETE FROM {$quotaTable} WHERE {$uidCol} = :uid")->execute([':uid' => $uidVal]);
+                    $insQ = $pdo->prepare("INSERT INTO {$quotaTable} ({$uidCol}, {$ltCol}, {$quotaCol}) VALUES (:uid, :lt, :d)");
                     foreach ($_POST['quotas'] as $leaveType => $daysVal) {
                         $leaveType = trim((string)$leaveType);
                         if ($leaveType === '') {
@@ -228,19 +222,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($hasCaseRulesTable && in_array('employee_id', $ruleCols, true)) {
-                    $pdo->prepare("DELETE FROM `employee_case_rules` WHERE `employee_id` = :eid")->execute([':eid' => $empId]);
+                    $pdo->prepare("DELETE FROM employee_case_rules WHERE employee_id = :eid")->execute([':eid' => $empId]);
                     $codes   = (array)($_POST['case_rules']['code'] ?? []);
                     $values  = (array)($_POST['case_rules']['value'] ?? []);
                     $remarks = (array)($_POST['case_rules']['remark'] ?? []);
 
-                    $insCols = ['`employee_id`', '`rule_code`', '`rule_value`'];
+                    $insCols = ['employee_id', 'rule_code', 'rule_value'];
                     $insVals = [':eid', ':code', ':val'];
                     $hasRm   = in_array('remark', $ruleCols, true);
                     $hasAct  = in_array('is_active', $ruleCols, true);
-                    if ($hasRm)  { $insCols[] = '`remark`';    $insVals[] = ':rem'; }
-                    if ($hasAct) { $insCols[] = '`is_active`'; $insVals[] = '1'; }
+                    if ($hasRm)  { $insCols[] = 'remark';    $insVals[] = ':rem'; }
+                    if ($hasAct) { $insCols[] = 'is_active'; $insVals[] = 'true'; }
 
-                    $insRule = $pdo->prepare("INSERT INTO `employee_case_rules` (" . implode(', ', $insCols) . ") VALUES (" . implode(', ', $insVals) . ")");
+                    $insRule = $pdo->prepare("INSERT INTO employee_case_rules (" . implode(', ', $insCols) . ") VALUES (" . implode(', ', $insVals) . ")");
                     foreach ($codes as $idx => $code) {
                         $code = trim((string)$code);
                         if ($code === '') {
@@ -270,7 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $flashSuccess = 'บันทึกข้อมูลพนักงานเรียบร้อยแล้ว';
-                $stmt->execute([':id' => $empId]);
+                $stmt->execute([':id' => $empId, ':oid' => $orgId]);
                 $employee = $stmt->fetch(PDO::FETCH_ASSOC);
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {
@@ -282,31 +276,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$branches = dbTableExists($pdo, 'branch_locations')
-    ? $pdo->query("SELECT `id`, `branch_name` FROM `branch_locations` ORDER BY `branch_name` ASC")->fetchAll(PDO::FETCH_ASSOC)
+$branches = dbTableExists($pdo, 'branches')
+    ? $pdo->query("SELECT id, branch_name FROM branches ORDER BY branch_name ASC")->fetchAll(PDO::FETCH_ASSOC)
     : [];
 
 $shiftTable = dbTableExists($pdo, 'work_shifts') ? 'work_shifts' : (dbTableExists($pdo, 'shifts') ? 'shifts' : '');
 $shifts = $shiftTable !== ''
-    ? $pdo->query("SELECT `id`, `shift_name`, `work_start_time`, `work_end_time` FROM `{$shiftTable}` ORDER BY `id` ASC")->fetchAll(PDO::FETCH_ASSOC)
+    ? $pdo->query("SELECT id, shift_name, work_start_time, work_end_time FROM {$shiftTable} ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC)
     : [];
 
 $allowedBranchIds = [];
 if (dbTableExists($pdo, 'employee_allowed_branches')) {
-    $abStmt = $pdo->prepare("SELECT `branch_id` FROM `employee_allowed_branches` WHERE `employee_id` = :eid");
+    $abStmt = $pdo->prepare("SELECT branch_id FROM employee_allowed_branches WHERE employee_id = :eid");
     $abStmt->execute([':eid' => $empId]);
-    $allowedBranchIds = array_map('intval', $abStmt->fetchAll(PDO::FETCH_COLUMN));
+    $allowedBranchIds = array_map('strval', $abStmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
 $allowedShiftIds = [];
 if (dbTableExists($pdo, 'employee_allowed_shifts')) {
-    $asStmt = $pdo->prepare("SELECT `shift_id` FROM `employee_allowed_shifts` WHERE `employee_id` = :eid");
+    $asStmt = $pdo->prepare("SELECT shift_id FROM employee_allowed_shifts WHERE employee_id = :eid");
     $asStmt->execute([':eid' => $empId]);
-    $allowedShiftIds = array_map('intval', $asStmt->fetchAll(PDO::FETCH_COLUMN));
+    $allowedShiftIds = array_map('strval', $asStmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
 $leaveTypes = dbTableExists($pdo, 'leave_types')
-    ? $pdo->query("SELECT `type_name`, `default_days` FROM `leave_types` ORDER BY `id` ASC")->fetchAll(PDO::FETCH_ASSOC)
+    ? $pdo->query("SELECT type_name, default_days FROM leave_types ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC)
     : [];
 $quotasMap = [];
 foreach ($leaveTypes as $lt) {
@@ -316,7 +310,7 @@ if ($quotaTable !== '' && !empty($employee['line_user_id'])) {
     $uidCol = in_array('line_user_id', $quotaCols, true) ? 'line_user_id' : 'employee_id';
     $uidVal = ($uidCol === 'employee_id') ? (string)$empId : (string)$employee['line_user_id'];
     $ltCol  = in_array('leave_type', $quotaCols, true) ? 'leave_type' : 'type_name';
-    $qStmt  = $pdo->prepare("SELECT `{$ltCol}` AS lt_name, `{$quotaCol}` AS q_days FROM `{$quotaTable}` WHERE `{$uidCol}` = :uid");
+    $qStmt  = $pdo->prepare("SELECT {$ltCol} AS lt_name, {$quotaCol} AS q_days FROM {$quotaTable} WHERE {$uidCol} = :uid");
     $qStmt->execute([':uid' => $uidVal]);
     foreach ($qStmt->fetchAll(PDO::FETCH_ASSOC) as $qr) {
         $quotasMap[(string)$qr['lt_name']] = (float)$qr['q_days'];
@@ -325,7 +319,7 @@ if ($quotaTable !== '' && !empty($employee['line_user_id'])) {
 
 $caseRules = [];
 if ($hasCaseRulesTable && in_array('employee_id', $ruleCols, true)) {
-    $rStmt = $pdo->prepare("SELECT * FROM `employee_case_rules` WHERE `employee_id` = :eid ORDER BY `id` ASC");
+    $rStmt = $pdo->prepare("SELECT * FROM employee_case_rules WHERE employee_id = :eid ORDER BY id ASC");
     $rStmt->execute([':eid' => $empId]);
     $caseRules = $rStmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -339,7 +333,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>แก้ไขข้อมูลพนักงาน</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
     <link href="<?= $h($sharedStyleRelPath) ?>" rel="stylesheet">
 </head>
@@ -510,12 +504,12 @@ function addRuleRow() {
     const container = document.getElementById('caseRulesContainer');
     const row = document.createElement('div');
     row.className = 'row g-2 mb-2 rule-row';
-    row.innerHTML = `
+    row.innerHTML = 
         <div class="col-md-4"><input type="text" name="case_rules[code][]" class="form-control form-control-sm" placeholder="รหัสเงื่อนไข"></div>
         <div class="col-md-3"><input type="text" name="case_rules[value][]" class="form-control form-control-sm" placeholder="ค่าเงื่อนไข"></div>
         <div class="col-md-4"><input type="text" name="case_rules[remark][]" class="form-control form-control-sm" placeholder="หมายเหตุ"></div>
         <div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="this.closest('.rule-row').remove()"><i class="fa-solid fa-trash"></i></button></div>
-    `;
+    ;
     container.appendChild(row);
 }
 </script>

@@ -22,7 +22,15 @@ if (!($pdo instanceof PDO)) {
     exit('Database connection not initialized');
 }
 
-$actor = checkAccess(['admin', 'hr', 'manager'], $pdo, false);
+if (!function_exists('hrRequireRole')) {
+    require_once __DIR__ . '/../includes/auth.php';
+}
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'branch_manager', 'manager']);
+$orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
+if ($orgId === '') {
+    http_response_code(403);
+    exit('Forbidden');
+}
 
 $reportType = strtolower(trim((string)($_GET['report_type'] ?? ($_GET['type'] ?? 'attendance'))));
 if ($reportType === 'time') {
@@ -81,7 +89,7 @@ try {
                     t.check_time,
                     COALESCE(NULLIF(t.status, ''), 'Normal') AS status
                 FROM time_logs t
-                LEFT JOIN employees e ON e.line_user_id = t.line_user_id
+                LEFT JOIN employees e ON e.id = t.employee_id AND e.organization_id = t.organization_id
                 WHERE DATE(t.check_time) BETWEEN :start_date AND :end_date";
         $params = [
             ':start_date' => $startDate,
@@ -130,7 +138,7 @@ try {
                     (DATEDIFF(l.end_date, l.start_date) + 1) AS calc_days,
                     l.status
                 FROM leave_requests l
-                LEFT JOIN employees e ON e.line_user_id = l.line_user_id
+                LEFT JOIN employees e ON e.id = l.employee_id AND e.organization_id = l.organization_id
                 WHERE (l.start_date <= :end_date AND l.end_date >= :start_date)";
         $params = [
             ':start_date' => $startDate,

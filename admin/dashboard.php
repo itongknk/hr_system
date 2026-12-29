@@ -1,308 +1,198 @@
 <?php
-// admin/dashboard.php
 declare(strict_types=1);
-
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/line_notifier.php';
 
-$user = requireRole($pdo, ['admin', 'hr', 'manager'], '../register.php');
-$role = normalizeRole((string)($user['role'] ?? 'employee'));
-$allowedBranches = getAllowedBranchIds($pdo, $user);
+$user  = hrRequireRole($pdo, ['super_admin', 'executive', 'org_admin', 'hr', 'branch_manager', 'manager']);
+$role  = (string)$user['role'];
+$orgId = (string)($_SESSION['organization_id'] ?? $user['organization_id'] ?? '');
 
-$leaveCols   = dbGetColumns($pdo, 'leave_requests');
-$hasHrStatus = in_array('hr_status', $leaveCols, true);
-$hasLocked   = in_array('is_locked', $leaveCols, true);
-$fileCol     = dbPickColumn($pdo, 'leave_requests', ['attachment_path', 'file_path', 'attachment']);
-
-$branchTable = dbPickTable($pdo, ['branch_locations', 'branches']);
-$branchNameCol = $branchTable ? (dbPickColumn($pdo, $branchTable, ['branch_name', 'name', 'title']) ?? 'id') : null;
-
-$attTable = dbPickTable($pdo, ['time_logs', 'attendance_logs', 'attendance']);
-$attTimeCol = $attTable ? dbPickColumn($pdo, $attTable, ['check_time', 'punch_time', 'log_time', 'created_at']) : null;
-$attDateCol = $attTable ? dbPickColumn($pdo, $attTable, ['log_date']) : null;
-$attUserCol = $attTable ? (dbPickColumn($pdo, $attTable, ['line_user_id', 'employee_id', 'user_id']) ?? 'line_user_id') : null;
-
-$flashSuccess = '';
-$flashError   = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['leave_id'])) {
-    require_csrf();
-    $leaveId = (int)$_POST['leave_id'];
-    $action  = (string)$_POST['action'];
-    $remark  = trim((string)($_POST['remark'] ?? ''));
-
-    $branchIdSelect = in_array('branch_id', $leaveCols, true)
-        ? 'COALESCE(l.branch_id, e.default_branch_id) AS effective_branch_id'
-        : 'e.default_branch_id AS effective_branch_id';
-
-    $stmt = $pdo->prepare("
-        SELECT l.*, e.default_branch_id, {$branchIdSelect}
-        FROM leave_requests l
-        LEFT JOIN employees e ON e.line_user_id = l.line_user_id
-        WHERE l.id = :id LIMIT 1
-    ");
-    $stmt->execute([':id' => $leaveId]);
-    $leave = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$leave) {
-        $flashError = 'ไม่พบข้อมูลใบลาที่ระบุ';
-    } elseif ($allowedBranches !== null && !in_array((int)($leave['effective_branch_id'] ?? 0), $allowedBranches, true)) {
-        $flashError = 'คุณไม่มีสิทธิ์จัดการใบลาของสาขานี้';
-    } elseif ($hasLocked && !empty($leave['is_locked']) && !in_array($role, ['admin', 'hr'], true)) {
-        $flashError = 'ใบลานี้ถูกล็อกแล้ว ไม่สามารถแก้ไขได้';
-    } else {
-        try {
-            $sets   = [];
-            $params = [':id' => $leaveId];
-
-            if ($action === 'approve_manager') {
-                $sets[] = "status = 'Approved'";
-                if ($hasHrStatus && in_array($role, ['admin', 'hr'], true)) {
-                    $sets[] = "hr_status = 'Approved'";
-                    if ($hasLocked) {
-                        $sets[] = "is_locked = 1";
-                    }
-                }
-            } elseif ($action === 'approve_hr' && in_array($role, ['admin', 'hr'], true)) {
-                $sets[] = "status = 'Approved'";
-                if ($hasHrStatus) {
-                    $sets[] = "hr_status = 'Approved'";
-                }
-                if ($hasLocked) {
-                    $sets[] = "is_locked = 1";
-                }
-            } elseif ($action === 'reject') {
-                $sets[] = "status = 'Rejected'";
-                if ($hasHrStatus) {
-                    $sets[] = "hr_status = 'Rejected'";
-                }
-                if ($hasLocked) {
-                    $sets[] = "is_locked = 1";
-                }
-            }
-
-            if (in_array('approver_remark', $leaveCols, true) && $remark !== '') {
-                $sets[] = "approver_remark = :remark";
-                $params[':remark'] = $remark;
-            }
-            if (in_array('approved_by', $leaveCols, true)) {
-                $sets[] = "approved_by = :by";
-                $params[':by'] = $user['id'];
-            }
-            if (in_array('approved_at', $leaveCols, true)) {
-                $sets[] = "approved_at = NOW()";
-            }
-
-            if (!empty($sets)) {
-                $sql = "UPDATE leave_requests SET " . implode(', ', $sets) . " WHERE id = :id";
-                $pdo->prepare($sql)->execute($params);
-                $flashSuccess = 'อัปเดตสถานะใบลาเรียบร้อยแล้ว';
-            }
-        } catch (Throwable $e) {
-            $flashError = 'เกิดข้อผิดพลาดในการบันทึก: ' . $e->getMessage();
+$switchOrg = trim((string)($_GET['switch_org'] ?? ''));
+if ($role === 'super_admin' && $switchOrg !== '') {
+    if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $switchOrg)) {
+        $chkOrg = $pdo->prepare('SELECT id FROM organizations WHERE id = :id LIMIT 1');
+        $chkOrg->execute([':id' => $switchOrg]);
+        $foundOrg = $chkOrg->fetchColumn();
+        if ($foundOrg) {
+            $_SESSION['organization_id'] = (string)$foundOrg;
+            $orgId = $_SESSION['organization_id'];
         }
     }
 }
 
-$filterDate = $_GET['date'] ?? date('Y-m-d');
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $filterDate)) {
-    $filterDate = date('Y-m-d');
-}
+$msg = ''; $err = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['leave_id'], $_POST['decision'])) {
+    require_csrf();
+    $lid = trim((string)$_POST['leave_id']);
+    $dec = (string)$_POST['decision']; // approved | rejected
+    if (in_array($dec, ['approved', 'rejected'], true) && $lid !== '') {
+        try {
+            $stLv = $pdo->prepare("SELECT l.*, e.full_name, e.line_user_id FROM leave_requests l JOIN employees e ON e.id = l.employee_id WHERE l.id = :id AND l.organization_id = :oid LIMIT 1");
+            $stLv->execute([':id' => $lid, ':oid' => $orgId]);
+            $lv = $stLv->fetch();
+                        if ($lv) {
+                if ((string)$lv['employee_id'] === (string)$user['id'] && $role !== 'super_admin') {
+                    throw new RuntimeException('ไม่สามารถพิจารณาอนุมัติใบลาของตนเองได้');
+                }
+                if ($role === 'executive') { throw new RuntimeException('ผู้บริหารมีสิทธิ์ดูรายงานเท่านั้น'); }
+                $isHrLevel = in_array($role, ['super_admin', 'org_admin', 'hr'], true);
+                if ($isHrLevel) {
+                    $mgrSt = ($lv['manager_status'] === 'pending') ? $dec : $lv['manager_status'];
+                    $pdo->prepare("UPDATE leave_requests SET manager_status=:ms, hr_status=:hs, hr_approved_by=:by, hr_approved_at=NOW(), is_locked=true, updated_at=NOW() WHERE id=:id AND organization_id=:oid")
+                        ->execute([':ms' => $mgrSt, ':hs' => $dec, ':by' => $user['id'], ':id' => $lid, ':oid' => $orgId]);
+                    if ($dec === 'approved' && $lv['hr_status'] !== 'approved') {
+                        $yr = (int)date('Y', strtotime((string)$lv['start_date']));
+                        $pdo->prepare("UPDATE employee_leave_quotas SET used_days = used_days + :d, updated_at = NOW() WHERE organization_id = :oid AND employee_id = :eid AND leave_type = :lt AND quota_year = :yr")
+                            ->execute([':d' => (float)$lv['days_count'], ':oid' => $orgId, ':eid' => $lv['employee_id'], ':lt' => $lv['leave_type'], ':yr' => $yr]);
+                    }
+                } else {
+                    $pdo->prepare("UPDATE leave_requests SET manager_status=:ms, manager_approved_by=:by, manager_approved_at=NOW(), updated_at=NOW() WHERE id=:id AND organization_id=:oid")
+                        ->execute([':ms' => $dec, ':by' => $user['id'], ':id' => $lid, ':oid' => $orgId]);
+                }
 
-$branchWhere = '';
-$branchParams = [];
-if ($allowedBranches !== null) {
-    if (empty($allowedBranches)) {
-        $branchWhere = ' AND 1=0 ';
-    } else {
-        $placeholders = implode(',', array_fill(0, count($allowedBranches), '?'));
-        $branchWhere = " AND e.default_branch_id IN ({$placeholders}) ";
-        $branchParams = $allowedBranches;
+                if (!empty($lv['line_user_id']) && function_exists('hrSendLineFlex')) {
+                    $title = $dec === 'approved' ? 'อนุมัติคำขอลาเรียบร้อยแล้ว' : 'คำขอลาไม่ผ่านการอนุมัติ';
+                    $color = $dec === 'approved' ? '#198754' : '#DC3545';
+                    hrSendLineFlex($pdo, $orgId, (string)$lv['line_user_id'], $title, $color, (string)$lv['full_name'], [
+                        'ประเภทการลา' => (string)$lv['leave_type'],
+                        'ช่วงวันที่'    => $lv['start_date'] . ' ถึง ' . $lv['end_date'],
+                        'ผู้อนุมัติ'     => (string)$user['full_name'],
+                    ]);
+                }
+                $msg = 'บันทึกผลการพิจารณาใบลาเรียบร้อยแล้ว';
+            }
+        } catch (Throwable $e) { $err = $e->getMessage(); }
     }
 }
 
-$stmtEmp = $pdo->prepare("SELECT COUNT(*) FROM employees e WHERE LOWER(COALESCE(e.status, 'active')) IN ('active', 'approved') {$branchWhere}");
-$stmtEmp->execute($branchParams);
-$totalEmployees = (int)$stmtEmp->fetchColumn();
-
-$checkedInCount = 0;
-if ($attTable && $attUserCol && ($attDateCol || $attTimeCol)) {
-    $joinEmpCond = ($attUserCol === 'line_user_id') ? 'e.line_user_id = a.line_user_id' : "e.{$attUserCol} = a.{$attUserCol}";
-    $dateCond = $attDateCol ? "a.{$attDateCol} = ?" : "DATE(a.{$attTimeCol}) = ?";
-    $attParams = array_merge([$filterDate], $branchParams);
-    $stmtAtt = $pdo->prepare("
-        SELECT COUNT(DISTINCT a.{$attUserCol})
-        FROM {$attTable} a
-        INNER JOIN employees e ON {$joinEmpCond}
-        WHERE {$dateCond} {$branchWhere}
-    ");
-    $stmtAtt->execute($attParams);
-    $checkedInCount = (int)$stmtAtt->fetchColumn();
+// ดึงสถิติพนักงานและลงเวลาวันนี้ตามขอบเขตสิทธิ์ (7 Roles)
+$scopeSql = " AND e.organization_id = :oid ";
+$scopeParams = [':oid' => $orgId];
+if ($role === 'branch_manager' && !empty($user['default_branch_id'])) {
+    $scopeSql .= " AND e.default_branch_id = :bid ";
+    $scopeParams[':bid'] = $user['default_branch_id'];
+} elseif ($role === 'manager') {
+    if (!empty($user['default_branch_id'])) { $scopeSql .= " AND e.default_branch_id = :bid "; $scopeParams[':bid'] = $user['default_branch_id']; }
+    if (!empty($user['department_id'])) { $scopeSql .= " AND e.department_id = :did "; $scopeParams[':did'] = $user['department_id']; }
 }
 
-$pendingCond = $hasHrStatus
-    ? "(l.status = 'Pending' OR (l.status = 'Approved' AND COALESCE(l.hr_status, 'Pending') = 'Pending'))"
-    : "l.status = 'Pending'";
+$stTot = $pdo->prepare("SELECT COUNT(*) FROM employees e WHERE e.status = 'active' $scopeSql");
+$stTot->execute($scopeParams);
+$totalActive = (int)$stTot->fetchColumn();
 
-$branchJoin = ($branchTable && $branchNameCol)
-    ? "LEFT JOIN {$branchTable} b ON b.id = e.default_branch_id"
-    : "";
-$branchSelect = ($branchTable && $branchNameCol)
-    ? ", COALESCE(b.{$branchNameCol}, e.branch) AS branch_name"
-    : ", e.branch AS branch_name";
+$stIn = $pdo->prepare("SELECT COUNT(DISTINCT t.employee_id) FROM time_logs t JOIN employees e ON e.id = t.employee_id WHERE t.logged_at::date = CURRENT_DATE AND t.log_type = 'check_in' $scopeSql");
+$stIn->execute($scopeParams);
+$todayCheckIn = (int)$stIn->fetchColumn();
 
-$orderCol = in_array('created_at', $leaveCols, true) ? 'l.created_at DESC, l.id DESC' : 'l.id DESC';
+$stLate = $pdo->prepare("SELECT COUNT(DISTINCT t.employee_id) FROM time_logs t JOIN employees e ON e.id = t.employee_id WHERE t.logged_at::date = CURRENT_DATE AND t.log_type = 'check_in' AND t.status = 'late' $scopeSql");
+$stLate->execute($scopeParams);
+$todayLate = (int)$stLate->fetchColumn();
 
-$stmtLeaves = $pdo->prepare("
-    SELECT l.*, e.full_name, e.employee_code {$branchSelect}
-    FROM leave_requests l
-    INNER JOIN employees e ON e.line_user_id = l.line_user_id
-    {$branchJoin}
-    WHERE {$pendingCond} {$branchWhere}
-    ORDER BY {$orderCol}
-    LIMIT 30
-");
-$stmtLeaves->execute($branchParams);
-$pendingLeaves = $stmtLeaves->fetchAll(PDO::FETCH_ASSOC);
-?>
-<!DOCTYPE html>
-<html lang="th">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>แดชบอร์ดผู้ดูแลระบบ - <?= e(APP_NAME) ?></title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-    <link href="../assets/css/style.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
-    <div class="container-fluid">
-        <a class="navbar-brand fw-bold" href="dashboard.php"><i class="fa-solid fa-gauge-high me-2"></i>HR Dashboard</a>
-        <div class="d-flex gap-2">
-            <a href="index.php" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-sliders me-1"></i>จัดการระบบเต็มรูปแบบ</a>
-        </div>
+$stLeaves = $pdo->prepare(
+    "SELECT l.*, e.full_name, e.employee_code, b.name AS branch_name, d.name AS dept_name
+     FROM leave_requests l
+     JOIN employees e ON e.id = l.employee_id
+     LEFT JOIN branches b ON b.id = e.default_branch_id
+     LEFT JOIN departments d ON d.id = e.department_id
+     WHERE (l.manager_status = 'pending' OR l.hr_status = 'pending') $scopeSql
+     ORDER BY l.created_at DESC LIMIT 30"
+);
+$stLeaves->execute($scopeParams);
+$pendingLeaves = $stLeaves->fetchAll();
+
+$stRecentLogs = $pdo->prepare(
+    "SELECT t.*, e.full_name, b.name AS branch_name
+     FROM time_logs t
+     JOIN employees e ON e.id = t.employee_id
+     LEFT JOIN branches b ON b.id = t.branch_id
+     WHERE t.logged_at::date = CURRENT_DATE $scopeSql
+     ORDER BY t.logged_at DESC LIMIT 20"
+);
+$stRecentLogs->execute($scopeParams);
+$recentLogs = $stRecentLogs->fetchAll();
+
+$allOrgs = [];
+if ($role === 'super_admin') {
+    $allOrgs = $pdo->query("SELECT id, code, name FROM organizations ORDER BY name")->fetchAll();
+}
+?><!DOCTYPE html>
+<html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Dashboard - HR & Time Attendance</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"></head>
+<body class="bg-light py-3"><div class="container"><?php include __DIR__ . "/../includes/admin_nav.php"; ?>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-0">แดชบอร์ดภาพรวม (<?= e($user['full_name']) ?>)</h4>
+        <span class="badge bg-dark"><?= e($role) ?></span>
     </div>
-</nav>
-
-<div class="container-fluid py-4">
-    <?php if ($flashSuccess): ?>
-        <div class="alert alert-success alert-dismissible fade show"><?= e($flashSuccess) ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-    <?php endif; ?>
-    <?php if ($flashError): ?>
-        <div class="alert alert-danger alert-dismissible fade show"><?= e($flashError) ?><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-    <?php endif; ?>
-
-    <form method="get" class="row g-2 align-items-center mb-4">
-        <div class="col-auto">
-            <label class="col-form-label fw-semibold">วันที่ตรวจสอบ:</label>
-        </div>
-        <div class="col-auto">
-            <input type="date" name="date" value="<?= e($filterDate) ?>" class="form-control form-control-sm">
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter me-1"></i>แสดงข้อมูล</button>
-        </div>
-    </form>
-
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">พนักงานทั้งหมด (Active/Approved)</div>
-                    <div class="fs-3 fw-bold text-primary"><?= number_format($totalEmployees) ?> <span class="fs-6 fw-normal">คน</span></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">ลงเวลาเข้างาน (<?= e($filterDate) ?>)</div>
-                    <div class="fs-3 fw-bold text-success"><?= number_format($checkedInCount) ?> <span class="fs-6 fw-normal">คน</span></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">ใบลารออนุมัติทั้งหมด</div>
-                    <div class="fs-3 fw-bold text-warning"><?= number_format(count($pendingLeaves)) ?> <span class="fs-6 fw-normal">รายการ</span></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h6 class="mb-0 fw-bold"><i class="fa-solid fa-file-signature me-2 text-primary"></i>รายการใบลารอดำเนินการ</h6>
-            <a href="index.php?tab=leave-panel" class="btn btn-sm btn-outline-primary">ดูทั้งหมด</a>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>พนักงาน</th>
-                        <th>สาขา</th>
-                        <th>ประเภทการลา</th>
-                        <th>วันที่ลา</th>
-                        <th>สถานะหัวหน้า</th>
-                        <?php if ($hasHrStatus): ?><th>สถานะ HR</th><?php endif; ?>
-                        <th>ไฟล์แนบ</th>
-                        <th class="text-end">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (empty($pendingLeaves)): ?>
-                    <tr><td colspan="8" class="text-center text-muted py-4">ไม่มีรายการใบลารออนุมัติ</td></tr>
-                <?php else: ?>
-                    <?php foreach ($pendingLeaves as $lv): ?>
-                        <tr>
-                            <td>
-                                <div class="fw-semibold"><?= e($lv['full_name'] ?? '-') ?></div>
-                                <small class="text-muted"><?= e($lv['employee_code'] ?? '-') ?></small>
-                            </td>
-                            <td><?= e($lv['branch_name'] ?: '-') ?></td>
-                            <td><?= e($lv['leave_type'] ?? '-') ?></td>
-                            <td><?= e(($lv['start_date'] ?? '') . ' ถึง ' . ($lv['end_date'] ?? '')) ?></td>
-                            <td><span class="badge bg-secondary"><?= e($lv['status'] ?? 'Pending') ?></span></td>
-                            <?php if ($hasHrStatus): ?>
-                                <td><span class="badge bg-info text-dark"><?= e($lv['hr_status'] ?? 'Pending') ?></span></td>
-                            <?php endif; ?>
-                            <td>
-                                <?php if ($fileCol && !empty($lv[$fileCol])): ?>
-                                    <a href="../user/download_attachment.php?id=<?= (int)$lv['id'] ?>&action=view" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
-                                        <i class="fa-solid fa-paperclip"></i> ดูไฟล์
-                                    </a>
-                                <?php else: ?>
-                                    <span class="text-muted small">-</span>
-                                <?php endif; ?>
-                            </td>
-                            <td class="text-end">
-                                <form method="post" class="d-inline-flex gap-1">
-                                    <?= csrf_field() ?>
-                                    <input type="hidden" name="leave_id" value="<?= (int)$lv['id'] ?>">
-                                    <?php if (($lv['status'] ?? 'Pending') === 'Pending'): ?>
-                                        <button type="submit" name="action" value="approve_manager" class="btn btn-sm btn-success" title="อนุมัติ">
-                                            <i class="fa-solid fa-check"></i> อนุมัติ
-                                        </button>
-                                    <?php elseif ($hasHrStatus && in_array($role, ['admin', 'hr'], true)): ?>
-                                        <button type="submit" name="action" value="approve_hr" class="btn btn-sm btn-primary" title="HR ยืนยัน">
-                                            <i class="fa-solid fa-check-double"></i> HR ยืนยัน
-                                        </button>
-                                    <?php endif; ?>
-                                    <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger" title="ไม่อนุมัติ">
-                                        <i class="fa-solid fa-xmark"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
+    <div class="d-flex gap-2 flex-wrap">
+        <?php if ($role === 'super_admin'): ?>
+            <form method="GET" class="d-flex gap-1">
+                <select name="switch_org" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <?php foreach ($allOrgs as $o): ?>
+                        <option value="<?= e($o['id']) ?>" <?= $o['id'] === $orgId ? 'selected' : '' ?>><?= e($o['code']) ?> - <?= e($o['name']) ?></option>
                     <?php endforeach; ?>
-                <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                </select>
+            </form>
+            <a href="manage_organizations.php" class="btn btn-dark btn-sm">จัดการองค์กร (Super Admin)</a>
+            <a href="manage_organizations.php?tab=onboarding" class="btn btn-outline-dark btn-sm">คำขอเปิดองค์กร</a>
+        <?php endif; ?>
+        <?php if (in_array($role, ['super_admin', 'org_admin', 'hr'], true)): ?>
+            <a href="org_settings.php" class="btn btn-primary btn-sm">ตั้งค่าองค์กร / อนุมัติพนักงาน</a>
+        <?php if (in_array($role, ['super_admin', 'org_admin'], true)): ?><a href="drive_settings.php" class="btn btn-outline-primary btn-sm">ตั้งค่า Google Drive</a><?php endif; ?>
+        <?php endif; ?>
+        <a href="../user/timeclock.php" class="btn btn-success btn-sm">ลงเวลาของฉัน</a>
+        <a href="../user/leave_request.php" class="btn btn-outline-primary btn-sm">ยื่นใบลา</a>
     </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+
+<?php if ($msg): ?><div class="alert alert-success py-2"><?= e($msg) ?></div><?php endif; ?>
+<?php if ($err): ?><div class="alert alert-danger py-2"><?= e($err) ?></div><?php endif; ?>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 border-start border-primary border-4"><small class="text-muted">พนักงานทั้งหมด (ในสิทธิ์)</small><h3 class="fw-bold mb-0"><?= $totalActive ?> คน</h3></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 border-start border-success border-4"><small class="text-muted">เข้างานวันนี้</small><h3 class="fw-bold text-success mb-0"><?= $todayCheckIn ?> คน</h3></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 border-start border-warning border-4"><small class="text-muted">มาสายวันนี้</small><h3 class="fw-bold text-warning mb-0"><?= $todayLate ?> คน</h3></div></div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+<div class="card-header bg-white fw-bold">รายการใบลารออนุมัติ (<?= count($pendingLeaves) ?> รายการ)</div>
+<div class="card-body table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>พนักงาน</th><th>สาขา / แผนก</th><th>ประเภท</th><th>วันที่ลา</th><th>วัน</th><th>เหตุผล</th><th>สถานะ (หัวหน้า/HR)</th><th>พิจารณา</th></tr></thead><tbody>
+<?php if (!$pendingLeaves): ?><tr><td colspan="8" class="text-center text-muted py-3">ไม่มีใบลารออนุมัติ</td></tr>
+<?php else: foreach ($pendingLeaves as $lv): ?>
+<tr>
+    <td class="fw-bold"><?= e($lv['full_name']) ?><br><small class="text-muted"><?= e($lv['employee_code']) ?></small></td>
+    <td><?= e($lv['branch_name'] ?? '-') ?><br><small class="text-muted"><?= e($lv['dept_name'] ?? '-') ?></small></td>
+    <td><span class="badge bg-info text-dark"><?= e($lv['leave_type']) ?></span></td>
+    <td><?= e($lv['start_date']) ?> - <?= e($lv['end_date']) ?></td>
+    <td><?= (float)$lv['days_count'] ?></td>
+    <td><?= e($lv['reason']) ?></td>
+    <td><small>หัวหน้า: <?= e($lv['manager_status']) ?><br>HR: <?= e($lv['hr_status']) ?></small></td>
+    <td>
+        <form method="POST" class="d-flex gap-1"><?= csrf_field() ?><input type="hidden" name="leave_id" value="<?= e($lv['id']) ?>">
+            <button name="decision" value="approved" class="btn btn-success btn-sm">อนุมัติ</button>
+            <button name="decision" value="rejected" class="btn btn-outline-danger btn-sm">ไม่อนุมัติ</button>
+        </form>
+    </td>
+</tr>
+<?php endforeach; endif; ?>
+</tbody></table></div></div>
+
+<div class="card border-0 shadow-sm">
+<div class="card-header bg-white fw-bold">ประวัติลงเวลาเข้า-ออกงานล่าสุดวันนี้</div>
+<div class="card-body table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>เวลา</th><th>พนักงาน</th><th>สาขา</th><th>รายการ</th><th>พิกัด GPS</th><th>สถานะ</th></tr></thead><tbody>
+<?php if (!$recentLogs): ?><tr><td colspan="6" class="text-center text-muted py-2">ยังไม่มีรายการลงเวลาวันนี้</td></tr>
+<?php else: foreach ($recentLogs as $lg): ?>
+<tr>
+    <td><?= date('H:i:s', strtotime((string)$lg['logged_at'])) ?></td>
+    <td><?= e($lg['full_name']) ?></td>
+    <td><?= e($lg['branch_name'] ?? '-') ?></td>
+    <td><?= $lg['log_type'] === 'check_in' ? '<span class="text-success fw-bold">เข้างาน</span>' : '<span class="text-danger fw-bold">ออกงาน</span>' ?></td>
+    <td><small class="text-muted"><?= ($lg['latitude'] && $lg['longitude']) ? number_format((float)$lg['latitude'], 5) . ', ' . number_format((float)$lg['longitude'], 5) : '-' ?></small></td>
+    <td><?= $lg['status'] === 'late' ? '<span class="badge bg-warning text-dark">สาย</span>' : '<span class="badge bg-success">ปกติ</span>' ?></td>
+</tr>
+<?php endforeach; endif; ?>
+</tbody></table></div></div>
+</div></body></html>
