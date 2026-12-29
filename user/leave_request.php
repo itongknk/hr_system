@@ -61,17 +61,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_leave'])) {
         }
 
         $attachKey = null; $attachName = null; $attachMime = null;
-        if (!empty($_FILES['attachment']['tmp_name']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
+        $upErr = (int)($_FILES['attachment']['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($upErr !== UPLOAD_ERR_NO_FILE) {
+            if ($upErr !== UPLOAD_ERR_OK) {
+                throw new RuntimeException($upErr === UPLOAD_ERR_INI_SIZE ? 'ไฟล์แนบเกินขนาดสูงสุด 10MB' : 'อัปโหลดไฟล์แนบไม่สำเร็จ');
+            }
+            $tmpPath = (string)$_FILES['attachment']['tmp_name'];
+            $fsize   = (int)($_FILES['attachment']['size'] ?? 0);
+            if ($fsize <= 0 || $fsize > 10 * 1024 * 1024) {
+                throw new RuntimeException('ขนาดไฟล์แนบต้องไม่เกิน 10MB');
+            }
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = (string)$finfo->file($tmpPath);
+            $allowedMap = [
+                'application/pdf' => 'pdf',
+                'image/jpeg'      => 'jpg',
+                'image/png'       => 'png',
+                'image/webp'      => 'webp',
+            ];
+            if (!isset($allowedMap[$detectedMime])) {
+                throw new RuntimeException('รองรับเฉพาะไฟล์ PDF, JPG, PNG หรือ WEBP');
+            }
+        }
+        if (!empty($_FILES['attachment']['tmp_name']) && $upErr === UPLOAD_ERR_OK) {
             $origName = basename((string)$_FILES['attachment']['name']);
             $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
             if (!in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
                 throw new RuntimeException('อนุญาตเฉพาะไฟล์ PDF, JPG, PNG เท่านั้น');
             }
-            $dir = dirname(__DIR__) . '/uploads/leaves';
+            $dir = dirname(__DIR__) . '/uploads/leaves/' . preg_replace('/[^a-zA-Z0-9_-]/', '', $orgId);
             if (!is_dir($dir)) { @mkdir($dir, 0775, true); }
             $newName = bin2hex(random_bytes(16)) . '.' . $ext;
             if (move_uploaded_file($_FILES['attachment']['tmp_name'], $dir . '/' . $newName)) {
-                $attachKey = 'uploads/leaves/' . $newName; $attachName = $origName; $attachMime = (string)$_FILES['attachment']['type'];
+                $attachKey = 'uploads/leaves/' . preg_replace('/[^a-zA-Z0-9_-]/', '', $orgId) . '/' . $newName; $attachName = $origName; $attachMime = $detectedMime;
             }
         }
 
