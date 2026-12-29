@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-
 if (session_status() !== PHP_SESSION_ACTIVE) {
     @session_start();
 }
@@ -81,6 +80,26 @@ function hrRequireLogin(PDO $pdo, string $redirectTo = '/register.php'): array
         header('Location: ' . $redirectTo);
         exit;
     }
+
+    // 1. เช็กสถานะพนักงาน (ต้องเป็น active หรือ approved เท่านั้น)
+    $empStatus = strtolower(trim((string)($user['status'] ?? 'pending')));
+    if (!in_array($empStatus, ['active', 'approved', 'approve'], true)) {
+        $_SESSION['pending_line_user_id'] = (string)($user['line_user_id'] ?? '');
+        header('Location: ' . $redirectTo);
+        exit;
+    }
+
+    // 2. เช็กสถานะองค์กร (ยกเว้น super_admin)
+    if (($user['role'] ?? '') !== 'super_admin' && !empty($user['organization_id'])) {
+        $stOrg = $pdo->prepare('SELECT status FROM organizations WHERE id = :oid LIMIT 1');
+        $stOrg->execute([':oid' => (string)$user['organization_id']]);
+        $orgStatus = strtolower(trim((string)$stOrg->fetchColumn()));
+        if ($orgStatus !== '' && !in_array($orgStatus, ['active', 'approved'], true)) {
+            http_response_code(403);
+            exit('หน่วยงานของท่านอยู่ระหว่างรอการอนุมัติหรือถูกระงับการใช้งาน');
+        }
+    }
+
     return $user;
 }
 
@@ -98,7 +117,7 @@ function hrRequireRole(PDO $pdo, array $allowedRoles, string $redirectTo = '/ind
             ['role' => $user['role'], 'allowed' => $normalized]
         );
         http_response_code(403);
-        exit('คุณไม่มีสิทธิ์เข้าถึงส่วนนี้');
+        exit('เธเธธเธ“เนเธกเนเธกเธตเธชเธดเธ—เธเธดเนเน€เธเนเธฒเธ–เธถเธเธชเนเธงเธเธเธตเน');
     }
     return $user;
 }

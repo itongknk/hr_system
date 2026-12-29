@@ -99,8 +99,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_type'])) {
             }
             $hasGps = false;
             foreach ($allowedBranches as $br) { if ($br['lat'] !== null && $br['lng'] !== null) { $hasGps = true; break; } }
+            if ($enforceGps && ($lat === null || $lng === null)) { throw new RuntimeException('ระบบบังคับใช้พิกัด GPS กรุณาเปิด Location และกดรีเฟรชพิกัดก่อนลงเวลา'); }
             if ($hasGps) {
-                if ($lat === null || $lng === null) { throw new RuntimeException('ระบบบังคับใช้พิกัด GPS กรุณาเปิด Location ก่อนลงเวลา'); }
+                if ($lat === null || $lng === null) { throw new RuntimeException('ระบบบังคับใช้พิกัด GPS กรุณาเปิด Location และกดรีเฟรชพิกัดก่อนลงเวลา'); }
                 $gpsOk = false; $nearestDist = null;
                 $driftBuffer = ($acc !== null && $acc <= 50) ? $acc : 20.0;
                 foreach ($allowedBranches as $br) {
@@ -121,6 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_type'])) {
             }
         }
 
+        $isOutside = $isOutside || ($enforceGps && $matchedBranchId === null);
         $status = $isOutside ? 'outside_area' : 'valid';
         if ($logType === 'check_in' && !empty($emp['start_time'])) {
             $shiftStart = strtotime(date('Y-m-d') . ' ' . $emp['start_time']) + ((int)($emp['grace_late_minutes'] ?? 0) * 60);

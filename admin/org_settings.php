@@ -93,6 +93,8 @@ $stH = $pdo->prepare("SELECT * FROM company_holidays WHERE organization_id=:oid 
     <h6 class="fw-bold mb-0">สาขาและพิกัด GPS (<?= count($branches) ?>)</h6>
     <button type="button" class="btn btn-outline-primary btn-sm" onclick="useMyLocation()">ดึงพิกัดปัจจุบัน</button>
 </div>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <div id="branchMap" style="height:260px; border-radius:8px; margin-bottom:10px; border:1px solid #dee2e6;"></div>
 <form method="POST" class="row g-2 mb-3"><?= csrf_field() ?><input type="hidden" name="action" value="add_branch">
 <div class="col-4"><input type="text" name="code" class="form-control form-control-sm" placeholder="รหัสสาขา *" required></div>
