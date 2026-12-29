@@ -779,7 +779,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (dbTableExists($pdo, 'employee_allowed_shifts')) {
-                $pdo->prepare("DELETE FROM `employee_allowed_shifts` WHERE `employee_id` = :id")->execute([':id' => $empId]);
+                if ($orgId !== '' && dbColumnExists($pdo, 'employee_allowed_shifts', 'organization_id')) { $st = $pdo->prepare("DELETE FROM employee_allowed_shifts WHERE employee_id = :id AND organization_id = :oid"); $st->execute([':id' => $empId, ':oid' => $orgId]); } else { $pdo->prepare("DELETE FROM employee_allowed_shifts WHERE employee_id = :id")->execute([':id' => $empId]); }
                 if (!empty($_POST['allowed_shift_ids']) && is_array($_POST['allowed_shift_ids'])) {
                     $insS = $pdo->prepare("INSERT INTO `employee_allowed_shifts` (`employee_id`, `shift_id`) VALUES (:eid, :sid)");
                     foreach ($_POST['allowed_shift_ids'] as $sIdVal) {
@@ -867,7 +867,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if ($is_admin_or_hr && isset($_POST['delete_dept_id'])) {
-            $pdo->prepare("DELETE FROM `departments` WHERE `id` = :id")->execute([':id' => (int)$_POST['delete_dept_id']]);
+            $delDeptId = trim((string)($_POST['delete_dept_id'] ?? '')); if ($delDeptId !== '' && $orgId !== '') { $st = $pdo->prepare("DELETE FROM departments WHERE id::text = :id AND organization_id = :oid"); $st->execute([':id' => $delDeptId, ':oid' => $orgId]); }
             header('Location: index.php?tab=dept-panel&msg=dept_deleted');
             exit;
         }
@@ -893,7 +893,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if ($is_admin_or_hr && isset($_POST['delete_leavetype_id'])) {
-            $pdo->prepare("DELETE FROM `leave_types` WHERE `id` = :id")->execute([':id' => (int)$_POST['delete_leavetype_id']]);
+            $delLtId = trim((string)($_POST['delete_leavetype_id'] ?? '')); if ($delLtId !== '' && $orgId !== '') { $st = $pdo->prepare("DELETE FROM leave_types WHERE id::text = :id AND organization_id = :oid"); $st->execute([':id' => $delLtId, ':oid' => $orgId]); }
             header('Location: index.php?tab=leave-type-panel&msg=leavetype_deleted');
             exit;
         }
@@ -937,7 +937,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         if ($is_admin_or_hr && isset($_POST['delete_branch_id'])) {
-            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("DELETE FROM `branch_locations` WHERE `id` = :id")->execute([':id' => (int)$_POST['delete_branch_id']]); }
+            $delBrId = trim((string)($_POST['delete_branch_id'] ?? '')); if ($delBrId !== '' && $orgId !== '' && dbTableExists($pdo, 'branch_locations')) { $st = $pdo->prepare("DELETE FROM branch_locations WHERE id::text = :id AND organization_id = :oid"); $st->execute([':id' => $delBrId, ':oid' => $orgId]); }
             header('Location: index.php?tab=location-panel&msg=branch_deleted');
             exit;
         }
@@ -1174,7 +1174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ดึงข้อมูลสำหรับแสดงผลจากตารางจริงใน company_db
 $employees = dbTableExists($pdo, 'employees')
-    ? safeFetchAll($pdo, "SELECT * FROM `employees` ORDER BY id ASC")
+    ? (in_array('organization_id', $empCols, true) && $orgId !== '') ? safeFetchAll($pdo, "SELECT * FROM employees WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employees ORDER BY id ASC")
     : [];
 
 $leave_status_filter = trim((string)($_GET['leave_status'] ?? 'pending'));
