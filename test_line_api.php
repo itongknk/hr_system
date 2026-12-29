@@ -1,4 +1,6 @@
 <?php
+// HR_BLOCK_TEST_ENDPOINT
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Forbidden'); }
 require_once __DIR__ . '/config/config.php';
 
 // ดึง Token จากตาราง settings

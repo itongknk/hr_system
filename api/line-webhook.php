@@ -70,7 +70,7 @@ foreach (($data['events'] ?? []) as $event) {
 
     $messages = [];
     try {
-        $stEmp = $pdo->prepare("SELECT e.*, o.name AS org_name FROM employees e JOIN organizations o ON o.id = e.organization_id WHERE e.line_user_id = :lid ORDER BY CASE WHEN e.status = 'active' THEN 0 ELSE 1 END, e.created_at DESC LIMIT 1");
+        $stEmp = $pdo->prepare("SELECT e.*, o.name AS org_name FROM employees e JOIN organizations o ON o.id = e.organization_id WHERE e.line_user_id = :lid AND COALESCE(o.is_active, true) = true ORDER BY CASE WHEN e.status = 'active' THEN 0 ELSE 1 END, e.created_at DESC LIMIT 1");
         $stEmp->execute([':lid' => $lineUid]);
         $emp = $stEmp->fetch();
 
@@ -99,6 +99,7 @@ foreach (($data['events'] ?? []) as $event) {
             $rawToken  = bin2hex(random_bytes(32));
             $tokenHash = hash('sha256', $rawToken);
             $expiresAt = date('Y-m-d H:i:s', time() + 900);
+            if (strtolower((string)($emp['status'] ?? '')) !== 'active') { continue; }
             $pdo->prepare("INSERT INTO line_login_tokens (organization_id, line_user_id, token_hash, expires_at) VALUES (:oid, :lid, :th, :exp)")
                 ->execute([':oid' => $emp['organization_id'], ':lid' => $lineUid, ':th' => $tokenHash, ':exp' => $expiresAt]);
 
