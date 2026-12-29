@@ -247,7 +247,7 @@ function buildReportDataset(
         $hasGps  = in_array('enforce_gps', $empCols, true);
         $hasMb   = in_array('allow_multi_branch', $empCols, true);
         $hasHire = in_array('hire_date', $empCols, true);
-        $sql = "SELECT id, line_user_id, full_name, department, branch, role, status"
+        $sql = "SELECT id, line_user_id, full_name, role_code, default_branch_id, status"
              . ($hasHire ? ", hire_date" : ", '' AS hire_date")
              . ($hasGps ? ", enforce_gps" : ", 0 AS enforce_gps")
              . ($hasMb ? ", allow_multi_branch" : ", 0 AS allow_multi_branch")
@@ -700,7 +700,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // อนุมัติพนักงานใหม่
         if ($is_admin_or_hr && isset($_POST['approve_emp_id'])) {
             $appId = (int)$_POST['approve_emp_id'];
-            $pdo->prepare("UPDATE `employees` SET `status` = 'Approved' WHERE `id` = :id")->execute([':id' => $appId]);
+            $pdo->prepare("UPDATE employees SET status = 'Approved' WHERE id = :id")->execute([':id' => $appId]);
             header('Location: index.php?tab=emp-app-panel&msg=emp_approved');
             exit;
         }
@@ -748,7 +748,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->prepare("UPDATE `employees` SET " . implode(', ', $setParts) . " WHERE `id` = :id")->execute($params);
 
-            $targetRowStmt = $pdo->prepare("SELECT `id`, `line_user_id`, `role`, `branch` FROM `employees` WHERE `id` = :id LIMIT 1");
+            $targetRowStmt = $pdo->prepare("SELECT id, line_user_id, role_code, default_branch_id FROM employees WHERE id = :id LIMIT 1");
             $targetRowStmt->execute([':id' => $empId]);
             $savedEmpRow = $targetRowStmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($savedEmpRow)) {
@@ -766,9 +766,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (dbTableExists($pdo, 'employee_allowed_branches')) {
-                $pdo->prepare("DELETE FROM `employee_allowed_branches` WHERE `employee_id` = :id")->execute([':id' => $empId]);
+                $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :id")->execute([':id' => $empId]);
                 if (!empty($_POST['allowed_branch_ids']) && is_array($_POST['allowed_branch_ids'])) {
-                    $insB = $pdo->prepare("INSERT INTO `employee_allowed_branches` (`employee_id`, `branch_id`) VALUES (:eid, :bid)");
+                    $insB = $pdo->prepare("INSERT INTO employee_allowed_branches (employee_id, branch_id) VALUES (:eid, :bid)");
                     foreach ($_POST['allowed_branch_ids'] as $bIdVal) {
                         $insB->execute([':eid' => $empId, ':bid' => (int)$bIdVal]);
                     }
@@ -1207,9 +1207,9 @@ if (dbTableExists($pdo, 'leave_requests')) {
     }
     $pendWhere = !empty($pendConds) ? ('WHERE (' . implode(' OR ', $pendConds) . ')') : '';
     if ($hasStatus) {
-        $pendWhere .= ($pendWhere !== '' ? ' AND ' : 'WHERE ') . "LOWER(COALESCE(lr.status, '')) != 'rejected'";
+        $pendWhere .= ($pendWhere !== '' ? ' AND ' : 'WHERE ') . "LOWER(COALESCE(lr.hr_status, lr.manager_status, '')) != 'rejected'";
     }
-    $pendOrgClause = ($pendWhere !== '' ? ' AND ' : 'WHERE ') . 'lr.organization_id = :oid'; $pending_leaves_count = (int)safeFetchColumn($pdo, "SELECT COUNT(*) FROM `leave_requests` lr {$pendWhere} {$pendOrgClause}", [':oid' => $orgId], 0);
+    $pendOrgClause = ($pendWhere !== '' ? ' AND ' : 'WHERE ') . 'lr.organization_id = :oid'; $pending_leaves_count = (int)safeFetchColumn($pdo, "SELECT COUNT(*) FROM leave_requests lr {$pendWhere} {$pendOrgClause}", [':oid' => $orgId], 0);
 
     $filterConds  = [];
     $filterParams = [];
@@ -1219,7 +1219,7 @@ if (dbTableExists($pdo, 'leave_requests')) {
             $filterConds[] = '(' . implode(' OR ', $pendConds) . ')';
         }
         if ($hasStatus) {
-            $filterConds[] = "LOWER(COALESCE(lr.status, '')) != 'rejected'";
+            $filterConds[] = "LOWER(COALESCE(lr.hr_status, lr.manager_status, '')) != 'rejected'";
         }
     } elseif ($leave_status_filter === 'approved') {
         if ($hasStatus && $hasHrStatus) {
@@ -1265,7 +1265,7 @@ if (dbTableExists($pdo, 'leave_requests')) {
 
 $empCols = dbGetColumns($pdo, 'employees');
 $pending_emps = (dbTableExists($pdo, 'employees') && in_array('status', $empCols, true))
-    ? safeFetchAll($pdo, "SELECT * FROM `employees` WHERE LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC")
+    ? safeFetchAll($pdo, "SELECT * FROM employees WHERE LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC")
     : [];
 
 $departments = dbTableExists($pdo, 'departments')
@@ -1302,7 +1302,7 @@ if ($quotaTable !== '') {
 
 $empAllowedBranchesMap = [];
 if (dbTableExists($pdo, 'employee_allowed_branches')) {
-    foreach (safeFetchAll($pdo, "SELECT employee_id, branch_id FROM `employee_allowed_branches`") as $abRow) {
+    foreach (safeFetchAll($pdo, "SELECT employee_id, branch_id FROM employee_allowed_branches") as $abRow) {
         $empAllowedBranchesMap[(int)$abRow['employee_id']][] = (int)$abRow['branch_id'];
     }
 }
@@ -1328,7 +1328,7 @@ $todayClockIn = dbTableExists($pdo, 'time_logs')
     ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM `time_logs` tl WHERE {$tlSummarySchema['date_expr']} = :d", [':d' => $todayStr], 0)
     : 0;
 $todayLeaves  = dbTableExists($pdo, 'leave_requests')
-    ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM `leave_requests` WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) = 'approved' AND start_date <= :d AND end_date >= :d", [':oid' => $orgId, ':d' => $todayStr], 0)
+    ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT employee_id) FROM leave_requests WHERE organization_id = :oid AND LOWER(COALESCE(hr_status, '')) = 'approved' AND start_date <= :d AND end_date >= :d", [':oid' => $orgId, ':d' => $todayStr], 0)
     : 0;
 
 $report_type   = trim((string)($_GET['type'] ?? ''));

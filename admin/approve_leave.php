@@ -74,6 +74,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
             // อนุมัติขั้นที่ 1
             $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ? AND organization_id = ?");
             $upd->execute([$approverName, $leaveId, $orgId]);
+                $quotaYear = (int)(new DateTime($leave['start_date']))->format('Y');
+                if (!empty($employeeId)) {
+                    $pdo->prepare(
+                        "UPDATE employee_leave_quotas
+                         SET used_days = COALESCE(used_days, 0) + :days
+                         WHERE organization_id = :org_id AND employee_id = :emp_id AND leave_type = :type AND quota_year = :year"
+                    )->execute([
+                        ':days' => $days, ':org_id' => $orgId, ':emp_id' => $employeeId, ':type' => $leaveType, ':year' => $quotaYear,
+                    ]);
+                }
             $msg = "✔ Manager อนุมัติขั้นที่ 1 เรียบร้อยแล้ว (รอ HR อนุมัติ)";
 
             // 📢 ส่ง LINE แจ้งเตือนหาพนักงาน (ผ่านกระบวนการ try-catch ป้องกัน Database Error)

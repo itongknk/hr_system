@@ -57,12 +57,13 @@ try {
         $pdo->prepare(
             'UPDATE employee_leave_quotas
              SET used_days = GREATEST(0, used_days - :days)
-             WHERE organization_id = :org_id AND employee_id = :emp_id AND leave_type = :type'
+             WHERE organization_id = :org_id AND employee_id = :emp_id AND leave_type = :type AND quota_year = :year'
         )->execute([
             ':days'   => $leave['days_count'],
             ':org_id' => $user['organization_id'],
             ':emp_id' => $leave['employee_id'],
             ':type'   => $leave['leave_type'],
+            ':year'   => (int)date('Y', strtotime((string)($leave['start_date'] ?? 'now'))),
         ]);
     }
 
