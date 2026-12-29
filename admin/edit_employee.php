@@ -42,7 +42,7 @@ function dbTableExists(PDO $pdo, string $tableName): bool {
         $stmt = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = :t LIMIT 1");
         $stmt->execute([':t' => $tableName]);
         return (bool)$stmt->fetchColumn();
-    } catch (Throwable $e) {
+            } catch (Throwable $e) {
         return false;
     }
 }
