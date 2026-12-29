@@ -61,8 +61,34 @@ function claimNextExportJob(PDO $pdo): ?array
     }
 }
 
+function hrIsLostDbConnection(Throwable $e): bool {
+    $msg = $e->getMessage();
+    return str_contains($msg, 'terminating connection')
+        || str_contains($msg, 'server closed the connection')
+        || str_contains($msg, 'SQLSTATE[08')
+        || str_contains($msg, 'HY000')
+        || str_contains($msg, 'no connection to the server');
+}
+function hrReconnectPdo(PDO $current): PDO {
+    require '/var/www/html/includes/config.php';
+    return (isset($pdo) && $pdo instanceof PDO) ? $pdo : $current;
+}
+
+$dbRetries = 0;
 do {
-    $job = claimNextExportJob($pdo);
+    try {
+        $job = claimNextExportJob($pdo);
+        $dbRetries = 0;
+    } catch (Throwable $claimErr) {
+        if (hrIsLostDbConnection($claimErr) && ++$dbRetries <= 6) {
+            error_log("worker_drive_export db reconnect #{$dbRetries}: " . $claimErr->getMessage());
+            sleep(min(10, $dbRetries * 2));
+            $pdo = hrReconnectPdo($pdo);
+            if ($once) { throw $claimErr; }
+            continue;
+        }
+        throw $claimErr;
+    }
     if (!$job) {
         if ($once) break;
         sleep(5);
