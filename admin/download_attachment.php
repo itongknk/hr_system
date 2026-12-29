@@ -43,7 +43,7 @@ $lineUserId = $_GET['userid'] ?? $_SESSION['line_user_id'] ?? '';
 
 if (empty($lineUserId)) {
     try {
-        $first = $pdo->query("SELECT line_user_id FROM employees LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $first = null; if ($orgId !== '') { $stFirst = $pdo->prepare("SELECT line_user_id FROM employees WHERE organization_id = :oid LIMIT 1"); $stFirst->execute([':oid' => $orgId]); $first = $stFirst->fetch(PDO::FETCH_ASSOC); }
         if ($first && !empty($first['line_user_id'])) {
             $lineUserId = $first['line_user_id'];
         }
@@ -52,8 +52,8 @@ if (empty($lineUserId)) {
 
 $employee = null;
 if (!empty($lineUserId)) {
-    $stmt = $pdo->prepare("SELECT * FROM employees WHERE line_user_id = ? OR id = ?");
-    $stmt->execute([$lineUserId, $lineUserId]);
+    $stmt = $pdo->prepare($orgId !== '' ? "SELECT * FROM employees WHERE (line_user_id = ? OR id::text = ?) AND organization_id = ? LIMIT 1" : "SELECT * FROM employees WHERE line_user_id = ? OR id::text = ? LIMIT 1");
+    $stmt->execute($orgId !== '' ? [$lineUserId, $lineUserId, $orgId] : [$lineUserId, $lineUserId]);
     $employee = $stmt->fetch(PDO::FETCH_ASSOC);
 }
 
@@ -118,8 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_leave'])) {
 // 5. ดึงประวัติการยื่นใบลา
 $myLeaves = [];
 try {
-    $q = $pdo->prepare("SELECT id, leave_type, start_date, end_date, reason, status, manager_status, hr_status, is_locked, (attachment IS NOT NULL AND LENGTH(attachment) > 0) AS has_file FROM leave_requests WHERE line_user_id = ? ORDER BY id DESC LIMIT 10");
-    $q->execute([$employee['line_user_id']]);
+    $q = $pdo->prepare("SELECT id, leave_type, start_date, end_date, reason, status, manager_status, hr_status, is_locked, (attachment IS NOT NULL AND LENGTH(attachment) > 0) AS has_file FROM leave_requests WHERE line_user_id = ? AND organization_id = ? ORDER BY id DESC LIMIT 10");
+    $q->execute([$employee['line_user_id'] ?? '', $orgId]);
     $myLeaves = $q->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {}
 

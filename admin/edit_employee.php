@@ -1,7 +1,17 @@
 <?php
-// admin/edit_employee.php
 declare(strict_types=1);
+if (!function_exists('hrEditHasCol')) {
+    function hrEditHasCol(PDO $pdo, string $table, string $col): bool {
+        static $cache = [];
+        $key = $table . '.' . $col;
+        if (array_key_exists($key, $cache)) return $cache[$key];
+        $st = $pdo->prepare("SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = :t AND column_name = :c LIMIT 1");
+        $st->execute([':t' => $table, ':c' => $col]);
+        return $cache[$key] = (bool)$st->fetchColumn();
+    }
+}
 
+// admin/edit_employee.php
 if (session_status() !== PHP_SESSION_ACTIVE) {
     @session_start();
 }
@@ -178,13 +188,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->prepare("UPDATE employees SET " . implode(', ', $updateSets) . " WHERE id = :id AND organization_id = :oid")->execute($params);
 
                 if (dbTableExists($pdo, 'employee_allowed_branches')) {
-                    $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :eid")->execute([':eid' => $empId]);
+                    if (hrEditHasCol($pdo, 'employee_allowed_branches', 'organization_id') && (string)($orgId ?? ($organizationId ?? ($employee['organization_id'] ?? ($actor['organization_id'] ?? '')))) !== '') {
+    $stDelAb = $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :eid AND organization_id = :oid");
+    $stDelAb->execute([':eid' => $empId, ':oid' => (string)($orgId ?? ($organizationId ?? ($employee['organization_id'] ?? ($actor['organization_id'] ?? ''))))]);
+} else {
+    $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :eid")->execute([':eid' => $empId]);
+}
                     if (!empty($_POST['allowed_branch_ids']) && is_array($_POST['allowed_branch_ids'])) {
-                        $insB = $pdo->prepare("INSERT INTO employee_allowed_branches (employee_id, branch_id) VALUES (:eid, :bid)");
-                        foreach (array_unique(array_map('intval', $_POST['allowed_branch_ids'])) as $bid) {
-                            if ($bid > 0) {
-                                $insB->execute([':eid' => $empId, ':bid' => $bid]);
-                            }
+                        $abOrgId      = trim((string)($orgId ?? ($organizationId ?? ($employee['organization_id'] ?? ($actor['organization_id'] ?? '')))));
+                        $abHasOrg     = hrEditHasCol($pdo, 'employee_allowed_branches', 'organization_id') && $abOrgId !== '';
+                        $abHasPrimary = hrEditHasCol($pdo, 'employee_allowed_branches', 'is_primary');
+                        $abCols = ['employee_id', 'branch_id'];
+                        $abVals = [':eid', ':bid'];
+                        if ($abHasOrg)     { $abCols[] = 'organization_id'; $abVals[] = ':oid'; }
+                        if ($abHasPrimary) { $abCols[] = 'is_primary';      $abVals[] = ':is_primary'; }
+                        $insB = $pdo->prepare("INSERT INTO employee_allowed_branches (" . implode(', ', $abCols) . ") VALUES (" . implode(', ', $abVals) . ")");
+                        $primaryBranchId = trim((string)($_POST['default_branch_id'] ?? ''));
+                        $seenBids = [];
+                        $firstFlag = true;
+                        foreach ($_POST['allowed_branch_ids'] as $rawBid) {
+                            $bid = trim((string)$rawBid);
+                            if ($bid === '' || isset($seenBids[$bid])) { continue; }
+                            $seenBids[$bid] = true;
+                            $params = [':eid' => $empId, ':bid' => $bid];
+                            if ($abHasOrg)     { $params[':oid'] = $abOrgId; }
+                            if ($abHasPrimary) { $params[':is_primary'] = ($primaryBranchId !== '' ? ($bid === $primaryBranchId ? 1 : 0) : ($firstFlag ? 1 : 0)); }
+                            $insB->execute($params);
+                            $firstFlag = false;
                         }
                     }
                 }
@@ -277,7 +307,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $branches = dbTableExists($pdo, 'branches')
-    ? $pdo->query("SELECT id, branch_name FROM branches ORDER BY branch_name ASC")->fetchAll(PDO::FETCH_ASSOC)
+    ? (static function (PDO $pdo, string $oid): array { $st = $pdo->prepare('SELECT id, branch_name FROM branches WHERE organization_id = :oid ORDER BY branch_name ASC'); $st->execute([':oid' => $oid]); return $st->fetchAll(PDO::FETCH_ASSOC); })($pdo, (string)($orgId ?? ''))
     : [];
 
 $shiftTable = dbTableExists($pdo, 'work_shifts') ? 'work_shifts' : (dbTableExists($pdo, 'shifts') ? 'shifts' : '');
@@ -287,7 +317,13 @@ $shifts = $shiftTable !== ''
 
 $allowedBranchIds = [];
 if (dbTableExists($pdo, 'employee_allowed_branches')) {
+    if (hrEditHasCol($pdo, 'employee_allowed_branches', 'organization_id') && (string)($orgId ?? ($organizationId ?? ($employee['organization_id'] ?? ($actor['organization_id'] ?? '')))) !== '') {
+    $abStmt = $pdo->prepare("SELECT branch_id FROM employee_allowed_branches WHERE employee_id = :eid AND organization_id = :oid");
+    $abStmt->execute([':eid' => $empId, ':oid' => (string)($orgId ?? ($organizationId ?? ($employee['organization_id'] ?? ($actor['organization_id'] ?? ''))))]);
+} else {
     $abStmt = $pdo->prepare("SELECT branch_id FROM employee_allowed_branches WHERE employee_id = :eid");
+    $abStmt->execute([':eid' => $empId]);
+}
     $abStmt->execute([':eid' => $empId]);
     $allowedBranchIds = array_map('strval', $abStmt->fetchAll(PDO::FETCH_COLUMN));
 }
@@ -431,7 +467,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                 <div class="col-md-6">
                     <label class="form-label fw-bold small">สาขาที่ลงเวลาได้เพิ่มเติม</label>
                     <div class="border rounded p-2 bg-white" style="max-height: 150px; overflow-y: auto;">
-                        <?php foreach ($branches as $b): $bid = (int)$b['id']; ?>
+                        <?php foreach ($branches as $b): $bid = trim((string)($b['id'] ?? '')); ?>
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="allowed_branch_ids[]" value="<?= $bid ?>" id="ab_<?= $bid ?>" <?= in_array($bid, $allowedBranchIds, true) ? 'checked' : '' ?>>
                                 <label class="form-check-label small" for="ab_<?= $bid ?>"><?= $h($b['branch_name']) ?></label>

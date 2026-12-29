@@ -700,7 +700,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // อนุมัติพนักงานใหม่
         if ($is_admin_or_hr && isset($_POST['approve_emp_id'])) {
             $appId = (int)$_POST['approve_emp_id'];
-            $pdo->prepare("UPDATE employees SET status = 'Approved' WHERE id = :id")->execute([':id' => $appId]);
+            if ($orgId !== '') { $stApp = $pdo->prepare("UPDATE employees SET status = 'Approved' WHERE id = :id AND organization_id = :oid"); $stApp->execute([':id' => $appId, ':oid' => $orgId]); }
             header('Location: index.php?tab=emp-app-panel&msg=emp_approved');
             exit;
         }
@@ -769,7 +769,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (dbTableExists($pdo, 'employee_allowed_branches')) {
-                $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :id")->execute([':id' => $empId]);
+                if ($orgId !== '' && dbColumnExists($pdo, 'employee_allowed_branches', 'organization_id')) { $st = $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :id AND organization_id = :oid"); $st->execute([':id' => $empId, ':oid' => $orgId]); } else { $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :id")->execute([':id' => $empId]); }
                 if (!empty($_POST['allowed_branch_ids']) && is_array($_POST['allowed_branch_ids'])) {
                     $insB = $pdo->prepare("INSERT INTO employee_allowed_branches (employee_id, branch_id) VALUES (:eid, :bid)");
                     foreach ($_POST['allowed_branch_ids'] as $bIdVal) {
@@ -1268,7 +1268,7 @@ if (dbTableExists($pdo, 'leave_requests')) {
 
 $empCols = dbGetColumns($pdo, 'employees');
 $pending_emps = (dbTableExists($pdo, 'employees') && in_array('status', $empCols, true))
-    ? safeFetchAll($pdo, "SELECT * FROM employees WHERE LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC")
+    ? (in_array('organization_id', $empCols, true) && $orgId !== '') ? safeFetchAll($pdo, "SELECT * FROM employees WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employees WHERE LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC")
     : [];
 
 $departments = dbTableExists($pdo, 'departments')
