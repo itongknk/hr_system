@@ -118,8 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $employeeCode    = trim((string)($_POST['employee_code'] ?? ''));
         $jobTitle        = trim((string)($_POST['job_title'] ?? ''));
         $department      = trim((string)($_POST['department'] ?? ''));
-        $defaultBranchId = !empty($_POST['default_branch_id']) ? (int)$_POST['default_branch_id'] : null;
-        $shiftId         = !empty($_POST['shift_id']) ? (int)$_POST['shift_id'] : null;
+        $defaultBranchId = trim((string)($_POST['default_branch_id'] ?? '')); $defaultBranchId = $defaultBranchId !== '' ? $defaultBranchId : null;
+        $shiftId         = trim((string)($_POST['shift_id'] ?? '')); $shiftId = $shiftId !== '' ? $shiftId : null;
         $status          = trim((string)($_POST['status'] ?? 'Approved'));
         $enforceGps      = isset($_POST['enforce_gps']) ? 1 : 0;
         $allowMultiBr    = isset($_POST['allow_multi_branch']) ? 1 : 0;
@@ -307,7 +307,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $branches = dbTableExists($pdo, 'branches')
-    ? (static function (PDO $pdo, string $oid): array { $st = $pdo->prepare('SELECT id, branch_name FROM branches WHERE organization_id = :oid ORDER BY branch_name ASC'); $st->execute([':oid' => $oid]); return $st->fetchAll(PDO::FETCH_ASSOC); })($pdo, (string)($orgId ?? ''))
+    ? (static function (PDO $pdo, string $oid): array { $st = $pdo->prepare('SELECT id, name FROM branches WHERE organization_id = :oid ORDER BY name ASC'); $st->execute([':oid' => $oid]); return $st->fetchAll(PDO::FETCH_ASSOC); })($pdo, (string)($orgId ?? ''))
     : [];
 
 $shiftTable = dbTableExists($pdo, 'work_shifts') ? 'work_shifts' : (dbTableExists($pdo, 'shifts') ? 'shifts' : '');
@@ -390,7 +390,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     <form method="post" class="card border-0 shadow-sm">
         <div class="card-body">
             <input type="hidden" name="csrf_token" value="<?= $h($csrf) ?>">
-            <input type="hidden" name="id" value="<?= (int)$employee['id'] ?>">
+            <input type="hidden" name="id" value="<?= $h((string)$employee['id']) ?>">
 
             <h6 class="fw-bold text-primary border-bottom pb-2 mb-3">ข้อมูลทั่วไปและสังกัด</h6>
             <div class="row g-3 mb-4">
@@ -423,8 +423,8 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                     <select name="default_branch_id" class="form-select">
                         <option value="">-- ไม่ระบุสาขา --</option>
                         <?php foreach ($branches as $b): ?>
-                            <option value="<?= (int)$b['id'] ?>" <?= ((int)($employee['default_branch_id'] ?? 0) === (int)$b['id']) ? 'selected' : '' ?>>
-                                <?= $h($b['branch_name']) ?>
+                            <option value="<?= $h((string)$b['id']) ?>" <?= ((string)($employee['default_branch_id'] ?? '') === (string)$b['id']) ? 'selected' : '' ?>>
+                                <?= $h($b['name'] ?? $b['branch_name'] ?? '') ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -434,7 +434,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                     <select name="shift_id" class="form-select">
                         <option value="">-- ใช้กะมาตรฐานสาขา --</option>
                         <?php foreach ($shifts as $s): ?>
-                            <option value="<?= (int)$s['id'] ?>" <?= ((int)($employee['shift_id'] ?? 0) === (int)$s['id']) ? 'selected' : '' ?>>
+                            <option value="<?= $h((string)$s['id']) ?>" <?= ((string)($employee['shift_id'] ?? '') === (string)$s['id']) ? 'selected' : '' ?>>
                                 <?= $h($s['shift_name'] . ' (' . substr((string)$s['work_start_time'], 0, 5) . '-' . substr((string)$s['work_end_time'], 0, 5) . ')') ?>
                             </option>
                         <?php endforeach; ?>
@@ -470,7 +470,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                         <?php foreach ($branches as $b): $bid = trim((string)($b['id'] ?? '')); ?>
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="allowed_branch_ids[]" value="<?= $bid ?>" id="ab_<?= $bid ?>" <?= in_array($bid, $allowedBranchIds, true) ? 'checked' : '' ?>>
-                                <label class="form-check-label small" for="ab_<?= $bid ?>"><?= $h($b['branch_name']) ?></label>
+                                <label class="form-check-label small" for="ab_<?= $bid ?>"><?= $h($b['name'] ?? $b['branch_name'] ?? '') ?></label>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -479,7 +479,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                 <div class="col-md-6">
                     <label class="form-label fw-bold small">กะเวลาทำงานที่เข้าได้หลายกะ</label>
                     <div class="border rounded p-2 bg-white" style="max-height: 150px; overflow-y: auto;">
-                        <?php foreach ($shifts as $s): $sid = (int)$s['id']; ?>
+                        <?php foreach ($shifts as $s): $sid = (string)$s['id']; ?>
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="allowed_shift_ids[]" value="<?= $sid ?>" id="as_<?= $sid ?>" <?= in_array($sid, $allowedShiftIds, true) ? 'checked' : '' ?>>
                                 <label class="form-check-label small" for="as_<?= $sid ?>">
