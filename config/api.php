@@ -126,9 +126,9 @@ if ($action === 'update_leave') {
     }
 
     $stmtFetch = $pdo->prepare(
-        'SELECT lr.id, lr.line_user_id, lr.leave_type, lr.start_date, lr.end_date, e.branch AS emp_branch
+        'SELECT lr.id, lr.organization_id, lr.line_user_id, lr.leave_type, lr.start_date, lr.end_date, e.branch AS emp_branch
          FROM leave_requests lr
-         LEFT JOIN employees e ON e.line_user_id = lr.line_user_id
+         LEFT JOIN employees e ON e.line_user_id = lr.line_user_id AND e.organization_id = lr.organization_id
          WHERE lr.id = :id
          LIMIT 1'
     );
@@ -157,10 +157,10 @@ if ($action === 'update_leave') {
     $sql = $actor['role'] === 'manager'
         ? 'UPDATE leave_requests
            SET status = :status, manager_status = :step_status, manager_approved_by = :actor_id, manager_approved_at = :ts
-           WHERE id = :id'
+           WHERE id = :id AND (:org_id = '' OR organization_id::text = :org_id)'
         : 'UPDATE leave_requests
            SET status = :status, hr_status = :step_status, admin_approved_by = :actor_id, admin_approved_at = :ts
-           WHERE id = :id';
+           WHERE id = :id AND (:org_id = '' OR organization_id::text = :org_id)';
 
     $stmtUpd = $pdo->prepare($sql);
     $stmtUpd->execute([
@@ -169,12 +169,13 @@ if ($action === 'update_leave') {
         ':actor_id'    => $actorId,
         ':ts'          => $now,
         ':id'          => $leaveId,
+        ':org_id'      => (string)($leaveInfo['organization_id'] ?? ''),
     ]);
 
     if (!empty($leaveInfo['line_user_id'])) {
         $statusText = ($dbStatus === 'Approved') ? '✅ ได้รับการอนุมัติแล้ว' : '❌ ถูกปฏิเสธคำขอ';
         $replyText = "📢 แจ้งผลการขอลาหยุดของคุณ:\nประเภท: {$leaveInfo['leave_type']}\nช่วงวันที่: {$leaveInfo['start_date']} ถึง {$leaveInfo['end_date']}\nสถานะ: {$statusText}";
-        if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($leaveInfo['organization_id'] ?? ''), (string)$leaveInfo['line_user_id'], '????????????????', '#0F766E', $replyText, []); } else { sendLinePushNotification($leaveInfo['line_user_id'], $replyText); }
+        if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($leaveInfo['organization_id'] ?? ''), (string)$leaveInfo['line_user_id'], '?????????????????', '#0F766E', $replyText, []); } else { sendLinePushNotification($leaveInfo['line_user_id'], $replyText); }
     }
 
     echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะและส่งแจ้งเตือนสำเร็จ'], JSON_UNESCAPED_UNICODE);

@@ -65,19 +65,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':hr_status'    => 'Pending',
             ]);
 
-            $approverStmt = $pdo->query(
-                "SELECT line_user_id FROM employees
+            $targetOrgId = (string)($employee['organization_id'] ?? $orgId ?? '');
+            $approverStmt = $pdo->prepare(
+                "SELECT organization_id, line_user_id FROM employees
                  WHERE role IN ('admin', 'hr', 'manager')
                    AND status IN ('Approved', 'Active')
                    AND line_user_id IS NOT NULL
-                   AND line_user_id != ''"
+                   AND TRIM(line_user_id) <> ''
+                   AND (:oid = '' OR organization_id::text = :oid)"
             );
+            $approverStmt->execute([':oid' => $targetOrgId]);
             $approvers = $approverStmt->fetchAll(PDO::FETCH_ASSOC);
 
             $leaveMsg = "📋 มีคำขอลาหยุดใหม่รออนุมัติ!\nพนักงาน: {$employee['full_name']}\nประเภท: {$leaveType}\nช่วงวันที่: {$startDate} ถึง {$endDate}\nเหตุผล: {$reason}";
 
             foreach ($approvers as $approver) {
-                if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($approver['organization_id'] ?? $orgId ?? ''), (string)$approver['line_user_id'], '????????????????????', '#D97706', $leaveMsg, []); } else { sendLinePushNotification((string)$approver['line_user_id'], $leaveMsg); }
+                if (function_exists('hrSendLineFlex') && isset($pdo) && $pdo instanceof PDO) { hrSendLineFlex($pdo, (string)($approver['organization_id'] ?? $orgId ?? ''), (string)$approver['line_user_id'], '???????????????????????', '#D97706', $leaveMsg, []); } else { sendLinePushNotification((string)$approver['line_user_id'], $leaveMsg); }
             }
 
             $message = 'ส่งคำขอลาเรียบร้อยแล้ว รอการอนุมัติจากผู้ดูแลระบบ';
