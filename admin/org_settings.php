@@ -26,8 +26,8 @@ if (!in_array($role, ['employee', 'manager', 'branch_manager', 'hr'], true) && !
             $pdo->prepare("UPDATE employees SET status='active', default_branch_id=:b, department_id=:d, default_shift_id=:s, role_code=:r, updated_at=NOW() WHERE id=:id AND organization_id=:oid")
                 ->execute([':b'=>$bid, ':d'=>$did, ':s'=>$sid, ':r'=>$role, ':id'=>$eid, ':oid'=>$orgId]);
 
-            $stU = $pdo->prepare("SELECT full_name, line_user_id FROM employees WHERE id=:id");
-            $stU->execute([':id'=>$eid]);
+            $stU = $pdo->prepare("SELECT full_name, line_user_id FROM employees WHERE id=:id AND organization_id=:oid");
+            $stU->execute([':id'=>$eid, ':oid'=>$orgId]);
             if (($u = $stU->fetch()) && !empty($u['line_user_id']) && function_exists('hrSendLineFlex')) {
                 hrSendLineFlex($pdo, $orgId, (string)$u['line_user_id'], 'อนุมัติเปิดใช้งานบัญชีสำเร็จ', '#198754', (string)$u['full_name'], ['ตำแหน่งสิทธิ์' => $role, 'วิธีเข้าใช้งาน' => 'พิมพ์คำว่า เมนู ในแชทนี้เพื่อเปิดปุ่มลงเวลาและยื่นใบลา']);
             }

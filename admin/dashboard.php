@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['leave_id'], $_POST['d
                 if ((string)$lv['employee_id'] === (string)$user['id'] && $role !== 'super_admin') {
                     throw new RuntimeException('ไม่สามารถพิจารณาอนุมัติใบลาของตนเองได้');
                 }
+                if ($role === 'executive') { throw new RuntimeException('ผู้บริหารมีสิทธิ์ดูรายงานเท่านั้น'); }
                 $isHrLevel = in_array($role, ['super_admin', 'org_admin', 'hr'], true);
                 if ($isHrLevel) {
                     $mgrSt = ($lv['manager_status'] === 'pending') ? $dec : $lv['manager_status'];
@@ -46,8 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['leave_id'], $_POST['d
                             ->execute([':d' => (float)$lv['days_count'], ':oid' => $orgId, ':eid' => $lv['employee_id'], ':lt' => $lv['leave_type'], ':yr' => $yr]);
                     }
                 } else {
-                    $pdo->prepare("UPDATE leave_requests SET manager_status=:ms, manager_approved_by=:by, manager_approved_at=NOW(), updated_at=NOW() WHERE id=:id")
-                        ->execute([':ms' => $dec, ':by' => $user['id'], ':id' => $lid]);
+                    $pdo->prepare("UPDATE leave_requests SET manager_status=:ms, manager_approved_by=:by, manager_approved_at=NOW(), updated_at=NOW() WHERE id=:id AND organization_id=:oid")
+                        ->execute([':ms' => $dec, ':by' => $user['id'], ':id' => $lid, ':oid' => $orgId]);
                 }
 
                 if (!empty($lv['line_user_id']) && function_exists('hrSendLineFlex')) {

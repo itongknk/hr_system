@@ -70,8 +70,8 @@ if ($empId === '' || !preg_match('/^[a-zA-Z0-9_-]{1,64}$/', $empId)) {
     exit('ไม่พบรหัสพนักงาน');
 }
 
-$stmt = $pdo->prepare("SELECT * FROM employees WHERE id = :id LIMIT 1");
-$stmt->execute([':id' => $empId]);
+$stmt = $pdo->prepare("SELECT * FROM employees WHERE id = :id AND organization_id = :oid LIMIT 1");
+$stmt->execute([':id' => $empId, ':oid' => $orgId]);
 $employee = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$employee) {
@@ -175,7 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $params[':role'] = $newRole;
                 }
 
-                $pdo->prepare("UPDATE employees SET " . implode(', ', $updateSets) . " WHERE id = :id")->execute($params);
+                $pdo->prepare("UPDATE employees SET " . implode(', ', $updateSets) . " WHERE id = :id AND organization_id = :oid")->execute($params);
 
                 if (dbTableExists($pdo, 'employee_allowed_branches')) {
                     $pdo->prepare("DELETE FROM employee_allowed_branches WHERE employee_id = :eid")->execute([':eid' => $empId]);
@@ -264,7 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $flashSuccess = 'บันทึกข้อมูลพนักงานเรียบร้อยแล้ว';
-                $stmt->execute([':id' => $empId]);
+                $stmt->execute([':id' => $empId, ':oid' => $orgId]);
                 $employee = $stmt->fetch(PDO::FETCH_ASSOC);
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {
