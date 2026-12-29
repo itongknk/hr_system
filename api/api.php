@@ -60,7 +60,7 @@ if ($action === 'create_branch') {
     $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
     if ($orgId === '') {
         http_response_code(403);
-        echo json_encode(['success' => false, 'message' => '?????????????????????????????'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -92,7 +92,7 @@ if ($action === 'create_department') {
     $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
     if ($orgId === '') {
         http_response_code(403);
-        echo json_encode(['success' => false, 'message' => '?????????????????????????????'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -101,7 +101,7 @@ if ($action === 'create_department') {
         $chkBranch->execute([':bid' => $branch_id, ':oid' => $orgId]);
         if (!$chkBranch->fetchColumn()) {
             http_response_code(404);
-            echo json_encode(['success' => false, 'message' => '????????????????????'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['success' => false, 'message' => 'ไม่พบสาขาในองค์กรนี้'], JSON_UNESCAPED_UNICODE);
             exit;
         }
         $stmt = $dbConn->prepare('INSERT INTO departments (organization_id, branch_id, name) VALUES (:org_id, :branch_id, :name)');
@@ -150,7 +150,7 @@ if ($action === 'create_employee') {
         $orgId = trim((string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
         if ($orgId === '') {
             http_response_code(403);
-            echo json_encode(['success' => false, 'message' => '?????????????????????????????'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['success' => false, 'message' => 'ไม่พบขอบเขตองค์กรของผู้ใช้งาน'], JSON_UNESCAPED_UNICODE);
             exit;
         }
         $stmt->execute([
@@ -196,7 +196,7 @@ if ($action === 'update_leave') {
             ':id'              => $leave_id,
             ':organization_id' => $orgId,
         ]);
-        if (\->rowCount() === 0) { http_response_code(404); echo json_encode(['success' => false, 'message' => 'ไม่พบคำขอลาในองค์กรนี้'], JSON_UNESCAPED_UNICODE); exit; }
+        if ($stmt->rowCount() === 0) { http_response_code(404); echo json_encode(['success' => false, 'message' => 'ไม่พบคำขอลาในองค์กรนี้'], JSON_UNESCAPED_UNICODE); exit; }
         echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะสำเร็จ'], JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) {
         error_log('api update_leave error: ' . $e->getMessage());
