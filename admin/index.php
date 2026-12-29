@@ -355,7 +355,7 @@ function buildReportDataset(
     }
 
     if ($type === 'leave_balance') {
-        $orgId = (string)($orgId ?? $authUserRow['organization_id'] ?? $_SESSION['organization_id'] ?? '');
+        $orgId = (string)($_SESSION['organization_id'] ?? '');
         $typesRows = safeFetchAll($pdo, "SELECT type_name, default_days FROM `leave_types` ORDER BY id ASC");
         $quotaTable = dbTableExists($pdo, 'employee_leave_quotas') ? 'employee_leave_quotas' : (dbTableExists($pdo, 'leave_quotas') ? 'leave_quotas' : '');
         $quotaMap = [];
@@ -369,7 +369,17 @@ function buildReportDataset(
             }
         }
         $usedMap = [];
-        foreach (safeFetchAll($pdo, "SELECT line_user_id, leave_type, COUNT(*) AS cnt FROM `leave_requests` WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) != 'rejected' AND start_date >= :s AND end_date <= :e GROUP BY line_user_id, leave_type", [':oid' => $orgId, ':s' => $startDate, ':e' => $endDate]) as $uRow) {
+        $lrColsStmt = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'leave_requests'");
+        $lrColsList = $lrColsStmt ? $lrColsStmt->fetchAll(PDO::FETCH_COLUMN) : [];
+        $empCol     = in_array('line_user_id', $lrColsList, true) ? 'line_user_id' : (in_array('employee_id', $lrColsList, true) ? 'employee_id' : '');
+        $hasStatus  = in_array('status', $lrColsList, true);
+        $hasHrSt    = in_array('hr_status', $lrColsList, true);
+        $hasMgrSt   = in_array('manager_status', $lrColsList, true);
+        $notRejExpr = $hasStatus ? "LOWER(COALESCE(status, '')) != 'rejected'" : ($hasHrSt ? "LOWER(COALESCE(hr_status, '')) != 'rejected'" : ($hasMgrSt ? "LOWER(COALESCE(manager_status, '')) != 'rejected'" : '1=1'));
+        $usedRows   = ($empCol !== '' && $orgId !== '')
+            ? safeFetchAll($pdo, "SELECT {$empCol} AS emp_key, leave_type, COUNT(*) AS cnt FROM leave_requests WHERE organization_id = :oid AND {$notRejExpr} AND start_date >= :s AND end_date <= :e GROUP BY {$empCol}, leave_type", [':oid' => $orgId, ':s' => $startDate, ':e' => $endDate])
+            : [];
+        foreach ($usedRows as $uRow) {
             $usedMap[(string)$uRow['line_user_id']][(string)$uRow['leave_type']] = (float)$uRow['cnt'];
         }
 
