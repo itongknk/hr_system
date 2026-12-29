@@ -229,6 +229,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                     }
                 }
+                }
 
                 if ($quotaTable !== '' && !empty($employee['line_user_id']) && isset($_POST['quotas']) && is_array($_POST['quotas'])) {
                     $uidCol = in_array('line_user_id', $quotaCols, true) ? 'line_user_id' : 'employee_id';

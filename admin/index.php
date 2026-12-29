@@ -1272,15 +1272,15 @@ $pending_emps = (dbTableExists($pdo, 'employees') && in_array('status', $empCols
     : [];
 
 $departments = dbTableExists($pdo, 'departments')
-    ? safeFetchAll($pdo, "SELECT * FROM `departments` ORDER BY id ASC")
+    ? ($orgId !== '' && dbColumnExists($pdo, 'departments', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM departments WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM departments ORDER BY id ASC")
     : [];
 
 $leave_types = dbTableExists($pdo, 'leave_types')
-    ? safeFetchAll($pdo, "SELECT * FROM `leave_types` ORDER BY id ASC")
+    ? ($orgId !== '' && dbColumnExists($pdo, 'leave_types', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM leave_types WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM leave_types ORDER BY id ASC")
     : [];
 
 $branch_locs = dbTableExists($pdo, 'branch_locations')
-    ? safeFetchAll($pdo, "SELECT * FROM `branch_locations` ORDER BY id ASC")
+    ? ($orgId !== '' && dbColumnExists($pdo, 'branch_locations', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM branch_locations WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM branch_locations ORDER BY id ASC")
     : [];
 
 $shifts = $shiftTable !== ''
@@ -1319,7 +1319,7 @@ if (dbTableExists($pdo, 'employee_allowed_shifts')) {
 
 $empCaseRulesMap = [];
 if (dbTableExists($pdo, 'employee_case_rules')) {
-    foreach (safeFetchAll($pdo, "SELECT * FROM `employee_case_rules` ORDER BY id ASC") as $crRow) {
+    foreach (($orgId !== '' && dbColumnExists($pdo, 'employee_case_rules', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM employee_case_rules WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employee_case_rules ORDER BY id ASC") as $crRow) {
         $empCaseRulesMap[(int)$crRow['employee_id']][] = $crRow;
     }
 }
