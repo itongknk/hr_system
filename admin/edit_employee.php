@@ -222,7 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->prepare("DELETE FROM employee_allowed_shifts WHERE employee_id = :eid")->execute([':eid' => $empId]);
                     if (!empty($_POST['allowed_shift_ids']) && is_array($_POST['allowed_shift_ids'])) {
                         $insS = $pdo->prepare("INSERT INTO employee_allowed_shifts (employee_id, shift_id) VALUES (:eid, :sid)");
-                        foreach (array_unique(array_map('intval', $_POST['allowed_shift_ids'])) as $sid) {
+                        foreach (array_unique(array_map(static fn($v) => trim((string)$v), $_POST['allowed_shift_ids'])) as $sid) { if ($sid === '') { continue; }
                             if ($sid > 0) {
                                 $insS->execute([':eid' => $empId, ':sid' => $sid]);
                             }
@@ -312,7 +312,7 @@ $branches = dbTableExists($pdo, 'branches')
 
 $shiftTable = dbTableExists($pdo, 'work_shifts') ? 'work_shifts' : (dbTableExists($pdo, 'shifts') ? 'shifts' : '');
 $shifts = $shiftTable !== ''
-    ? $pdo->query("SELECT id, shift_name, work_start_time, work_end_time FROM {$shiftTable} ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC)
+    ? $pdo->query("SELECT id, COALESCE(name, shift_name) AS shift_name, COALESCE(start_time, work_start_time) AS work_start_time, COALESCE(end_time, work_end_time) AS work_end_time FROM {$shiftTable} ORDER BY 2 ASC")->fetchAll(PDO::FETCH_ASSOC)
     : [];
 
 $allowedBranchIds = [];
