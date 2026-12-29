@@ -20,7 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sid  = ($_POST['shift_id'] ?? '') !== '' ? (string)$_POST['shift_id'] : null;
             $role = (string)($_POST['role_code'] ?? 'employee');
             $actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? '');
-if (!in_array($role, ['employee', 'manager', 'branch_manager', 'hr'], true) && !in_array($actorRole, ['super_admin', 'org_admin'], true)) {
+$allowedRoles = match ($actorRole) {
+    'super_admin' => ['employee', 'manager', 'branch_manager', 'hr', 'executive', 'org_admin'],
+    'org_admin'   => ['employee', 'manager', 'branch_manager', 'hr', 'executive'],
+    'hr'          => ['employee', 'manager', 'branch_manager'],
+    default       => [],
+};
+if (!in_array($role, $allowedRoles, true)) {
     throw new RuntimeException('ไม่มีสิทธิ์กำหนดบทบาทระดับผู้ดูแลองค์กร');
 }
             $pdo->prepare("UPDATE employees SET status='active', default_branch_id=:b, department_id=:d, default_shift_id=:s, role_code=:r, updated_at=NOW() WHERE id=:id AND organization_id=:oid")
@@ -60,7 +66,7 @@ $stH = $pdo->prepare("SELECT * FROM company_holidays WHERE organization_id=:oid 
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ตั้งค่าองค์กร (7 Roles)</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://https://unpkg.com" />
+<link rel="stylesheet" href="https://unpkg.com" />
 </head>
 <body class="bg-light py-3"><div class="container"><?php include __DIR__ . "/../includes/admin_nav.php"; ?>
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">

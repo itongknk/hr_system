@@ -721,6 +721,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $allowMultiBr = isset($_POST['allow_multi_branch']) ? 1 : 0;
 
             $dbRole = normalizeAdminRole((string)($_POST['role'] ?? 'employee'));
+            if ($current_user_role !== 'admin' && $dbRole === 'admin') {
+                $dbRole = 'hr';
+            }
             if (!in_array($dbRole, ['employee', 'manager', 'hr', 'admin'], true)) {
                 $dbRole = 'employee';
             }
@@ -748,8 +751,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->prepare("UPDATE `employees` SET " . implode(', ', $setParts) . " WHERE `id` = :id")->execute($params);
 
-            $targetRowStmt = $pdo->prepare("SELECT id, line_user_id, role_code, default_branch_id FROM employees WHERE id = :id LIMIT 1");
-            $targetRowStmt->execute([':id' => $empId]);
+            $targetRowStmt = $pdo->prepare("SELECT id, line_user_id, role_code, default_branch_id FROM employees WHERE id = :id AND organization_id = :oid LIMIT 1");
+            $targetRowStmt->execute([':id' => $empId, ':oid' => $orgId]);
             $savedEmpRow = $targetRowStmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($savedEmpRow)) {
                 $sessionLineId = (string)($_SESSION['line_user_id'] ?? '');
@@ -909,8 +912,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: index.php?tab=location-panel&msg=invalid_gps&type=danger&detail=' . urlencode($errCoord));
                 exit;
             }
-            $pdo->prepare("INSERT INTO `branch_locations` (`branch_name`, `latitude`, `longitude`, `radius_meters`, `google_maps_url`, `is_active`) VALUES (:n, :lat, :lng, :rad, :url, :act)")
-                ->execute([':n' => $bName, ':lat' => $lat, ':lng' => $lng, ':rad' => $rad, ':url' => $mapsUrl, ':act' => $active]);
+            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("INSERT INTO `branch_locations` (`branch_name`, `latitude`, `longitude`, `radius_meters`, `google_maps_url`, `is_active`) VALUES (:n, :lat, :lng, :rad, :url, :act)")
+                ->execute([':n' => $bName, ':lat' => $lat, ':lng' => $lng, ':rad' => $rad, ':url' => $mapsUrl, ':act' => $active]); }
             header('Location: index.php?tab=location-panel&msg=branch_saved');
             exit;
         }
@@ -928,13 +931,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: index.php?tab=location-panel&msg=invalid_gps&type=danger&detail=' . urlencode($errCoord));
                 exit;
             }
-            $pdo->prepare("UPDATE `branch_locations` SET `branch_name` = :n, `latitude` = :lat, `longitude` = :lng, `radius_meters` = :rad, `google_maps_url` = :url, `is_active` = :act WHERE `id` = :id")
-                ->execute([':n' => $bName, ':lat' => $lat, ':lng' => $lng, ':rad' => $rad, ':url' => $mapsUrl, ':act' => $active, ':id' => $bId]);
+            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("UPDATE `branch_locations` SET `branch_name` = :n, `latitude` = :lat, `longitude` = :lng, `radius_meters` = :rad, `google_maps_url` = :url, `is_active` = :act WHERE `id` = :id")
+                ->execute([':n' => $bName, ':lat' => $lat, ':lng' => $lng, ':rad' => $rad, ':url' => $mapsUrl, ':act' => $active, ':id' => $bId]); }
             header('Location: index.php?tab=location-panel&msg=branch_updated');
             exit;
         }
         if ($is_admin_or_hr && isset($_POST['delete_branch_id'])) {
-            $pdo->prepare("DELETE FROM `branch_locations` WHERE `id` = :id")->execute([':id' => (int)$_POST['delete_branch_id']]);
+            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("DELETE FROM `branch_locations` WHERE `id` = :id")->execute([':id' => (int)$_POST['delete_branch_id']]); }
             header('Location: index.php?tab=location-panel&msg=branch_deleted');
             exit;
         }

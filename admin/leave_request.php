@@ -19,6 +19,12 @@ if (!isset($pdo) && isset($conn)) {
 
 $employee = requireEmployeeAuth($pdo, false);
 $lineUserId = (string)$employee['line_user_id'];
+$orgId      = trim((string)($employee['organization_id'] ?? ''));
+$empId      = (int)($employee['id'] ?? 0);
+if ($orgId === '' || $empId <= 0) {
+    http_response_code(403);
+    exit('Organization scope missing.');
+}
 $csrf = csrfToken();
 
 $leaveTypesList = [];
@@ -49,15 +55,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_leave'])) {
 
             $ins = $pdo->prepare(
                 "INSERT INTO leave_requests
-                 (line_user_id, leave_type, start_date, end_date, reason, status, manager_status, hr_status, is_locked)
-                 VALUES (:line_user_id, :leave_type, :start_date, :end_date, :reason, 'Pending', 'Pending', 'Pending', 0)"
+                 (organization_id, employee_id, line_user_id, leave_type, start_date, end_date, reason, status, manager_status, hr_status, is_locked)
+                 VALUES (:organization_id, :employee_id, :line_user_id, :leave_type, :start_date, :end_date, :reason, 'Pending', 'Pending', 'Pending', 0)"
             );
             $ins->execute([
-                ':line_user_id' => $lineUserId,
-                ':leave_type'   => $leaveType,
-                ':start_date'   => $startDate,
-                ':end_date'     => $endDate,
-                ':reason'       => $reason,
+                ':organization_id' => $orgId,
+                ':employee_id'     => $empId,
+                ':line_user_id'    => $lineUserId,
+                ':leave_type'      => $leaveType,
+                ':start_date'      => $startDate,
+                ':end_date'        => $endDate,
+                ':reason'          => $reason,
             ]);
 
             $pdo->commit();
@@ -77,11 +85,11 @@ try {
     $q = $pdo->prepare(
         'SELECT id, leave_type, start_date, end_date, reason, status, manager_status, hr_status, is_locked
          FROM leave_requests
-         WHERE line_user_id = :line_user_id
+         WHERE organization_id = :organization_id AND employee_id = :employee_id AND line_user_id = :line_user_id
          ORDER BY id DESC
          LIMIT 15'
     );
-    $q->execute([':line_user_id' => $lineUserId]);
+    $q->execute([':organization_id' => $orgId, ':employee_id' => $empId, ':line_user_id' => $lineUserId]);
     $myLeaves = $q->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
     $myLeaves = [];
