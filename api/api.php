@@ -77,7 +77,7 @@ if ($action === 'create_department') {
     $name      = mb_substr(trim((string)($_POST['dept_name'] ?? ($jsonBody['dept_name'] ?? ''))), 0, 120);
     $branch_id = max(0, (int)($_POST['branch_id'] ?? ($jsonBody['branch_id'] ?? 0)));
 
-    if ($name === '' || $branch_id <= 0) {
+    if ($name === '' || $branch_id === '') {
         echo json_encode(['success' => false, 'message' => 'กรุณากรอกข้อมูลให้ครบถ้วน']);
         exit;
     }
@@ -175,7 +175,8 @@ if ($action === 'update_leave') {
             ':id'              => $leave_id,
             ':organization_id' => $orgId,
         ]);
-        echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะสำเร็จ']);
+        if (\->rowCount() === 0) { http_response_code(404); echo json_encode(['success' => false, 'message' => 'ไม่พบคำขอลาในองค์กรนี้'], JSON_UNESCAPED_UNICODE); exit; }
+        echo json_encode(['success' => true, 'message' => 'อัปเดตสถานะสำเร็จ'], JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) {
         error_log('api update_leave error: ' . $e->getMessage());
         http_response_code(500);
