@@ -355,6 +355,7 @@ function buildReportDataset(
     }
 
     if ($type === 'leave_balance') {
+        $orgId = (string)($orgId ?? $authUserRow['organization_id'] ?? $_SESSION['organization_id'] ?? '');
         $typesRows = safeFetchAll($pdo, "SELECT type_name, default_days FROM `leave_types` ORDER BY id ASC");
         $quotaTable = dbTableExists($pdo, 'employee_leave_quotas') ? 'employee_leave_quotas' : (dbTableExists($pdo, 'leave_quotas') ? 'leave_quotas' : '');
         $quotaMap = [];
