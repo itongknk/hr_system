@@ -51,8 +51,43 @@ function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array 
                 error_log('[maintenance][notify][org] ' . $eOrg->getMessage());
             }
         }
-        if ($targetLineId !== '' && function_exists('hrSendLinePush')) {
-            hrSendLinePush($pdo, $orgId, $targetLineId, $text);
+        if ($targetLineId !== '') {
+            $sent = false;
+            if (function_exists('hrSendLineFlex')) {
+                $prioVal = strtolower((string)($payload['priority'] ?? 'normal'));
+                $statusVal = strtolower((string)($payload['status'] ?? 'open'));
+                $accent = '#1E3A8A';
+                if ($prioVal === 'urgent' || $prioVal === 'critical' || $prioVal === 'high') {
+                    $accent = '#DC2626';
+                } elseif (in_array($statusVal, ['done', 'completed', 'resolved', 'closed'], true)) {
+                    $accent = '#198754';
+                } elseif ($statusVal === 'in_progress' || $statusVal === 'processing') {
+                    $accent = '#D97706';
+                }
+                $rows = [
+                    '?????????' => (string)($payload['ticket_code'] ?? '-'),
+                    '??????' => (string)($payload['title'] ?? '-'),
+                    '????????????' => (string)($payload['priority'] ?? 'normal'),
+                    '?????' => (string)($payload['status'] ?? '-'),
+                ];
+                if (!empty($payload['resolution_note'])) {
+                    $rows['????????'] = (string)$payload['resolution_note'];
+                }
+                $sent = (bool)hrSendLineFlex(
+                    $pdo,
+                    $orgId,
+                    $targetLineId,
+                    '?????????????',
+                    $accent,
+                    $event,
+                    $rows,
+                    null,
+                    null
+                );
+            }
+            if (!$sent && function_exists('hrSendLinePush')) {
+                hrSendLinePush($pdo, $orgId, $targetLineId, $text);
+            }
         } elseif (function_exists('hrSendOrgLineNotification')) {
             hrSendOrgLineNotification($pdo, $orgId, $text, 'maintenance');
         } elseif (function_exists('sendLineNotify')) {
