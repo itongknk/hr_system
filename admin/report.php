@@ -53,3 +53,96 @@
         </form>
     </div>
 </div>
+<?php
+// v1.2 report_export_logs query
+$hrExportLogs = [];
+$hrExportOrgId = (string)($_SESSION['organization_id'] ?? $actor['organization_id'] ?? $orgId ?? '');
+if ($hrExportOrgId !== '' && isset($pdo) && $pdo instanceof PDO) {
+    try {
+        $chkLogTbl = $pdo->prepare("SELECT to_regclass('public.report_export_logs')");
+        $chkLogTbl->execute();
+        if ($chkLogTbl->fetchColumn()) {
+            $sqlLogs = "
+                SELECT
+                    l.id,
+                    l.report_type,
+                    l.filters_json,
+                    l.created_at,
+                    l.requested_by_id,
+                    e.employee_code,
+                    e.full_name
+                FROM report_export_logs l
+                LEFT JOIN employees e
+                       ON e.organization_id = l.organization_id
+                      AND e.id = l.requested_by_id
+                WHERE l.organization_id = :org_id
+                ORDER BY l.created_at DESC
+                LIMIT 50
+            ";
+            $stLogs = $pdo->prepare($sqlLogs);
+            $stLogs->execute([':org_id' => $hrExportOrgId]);
+            $hrExportLogs = $stLogs->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+    } catch (Throwable $e) {
+        error_log('admin/report.php export logs skipped: ' . $e->getMessage());
+    }
+}
+?>
+
+<!-- v1.2 report_export_logs table -->
+<div class="card border-0 shadow-sm mt-4">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+    <span class="fw-bold">ประวัติการส่งออกรายงาน (report_export_logs)</span>
+    <span class="badge text-bg-secondary"><?= count($hrExportLogs) ?> รายการล่าสุด</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>เวลา</th>
+          <th>ประเภทรายงาน</th>
+          <th>ผู้ส่งออก</th>
+          <th>ขอบเขตสาขา</th>
+          <th>ตัวกรอง (JSON)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!$hrExportLogs): ?>
+          <tr><td colspan="5" class="text-center text-muted py-4">ยังไม่มีประวัติการส่งออก</td></tr>
+        <?php else: ?>
+          <?php foreach ($hrExportLogs as $row): ?>
+            <?php
+              $rawJson = $row['filters_json'] ?? '{}';
+              $meta = is_array($rawJson) ? $rawJson : (json_decode((string)$rawJson, true) ?: []);
+              $scoped = !empty($meta['branch_scoped']);
+              $actorLabel = trim((string)($row['full_name'] ?? ''));
+              if ($actorLabel !== '' && !empty($row['employee_code'])) {
+                  $actorLabel .= ' (' . $row['employee_code'] . ')';
+              } elseif ($actorLabel === '') {
+                  $actorLabel = 'ระบบ / ไม่ระบุ';
+              }
+            ?>
+            <tr>
+              <td class="text-nowrap"><?= htmlspecialchars((string)($row['created_at'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+              <td><span class="badge text-bg-info"><?= htmlspecialchars((string)($row['report_type'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span></td>
+              <td><?= htmlspecialchars($actorLabel, ENT_QUOTES, 'UTF-8') ?></td>
+              <td>
+                <?php if ($scoped): ?>
+                  <span class="badge text-bg-warning">จำกัดสาขา</span>
+                <?php else: ?>
+                  <span class="badge text-bg-success">ทั้งองค์กร</span>
+                <?php endif; ?>
+              </td>
+              <td style="max-width:340px">
+                <details>
+                  <summary class="small text-primary" style="cursor:pointer">ดูรายละเอียด</summary>
+                  <pre class="small bg-light p-2 rounded mt-1 mb-0" style="white-space:pre-wrap"><?= htmlspecialchars(json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) ?: '{}', ENT_QUOTES, 'UTF-8') ?></pre>
+                </details>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
