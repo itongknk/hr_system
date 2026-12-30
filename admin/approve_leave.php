@@ -74,10 +74,9 @@ function sendLinePushNotification($toLineUserId, $messageText) {
 }
 
 // ประมวลผลการอนุมัติ 2 ขั้นตอน
-<?php /* v1.2 uuid & status helper */
+/* v1.2 uuid & status helper */
 $hrIsUuid = static fn(string $v): bool => (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $v);
 $hrApproverUuid = (isset($actor['id']) && $hrIsUuid((string)$actor['id'])) ? (string)$actor['id'] : null;
-?>
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
     require_csrf();
     $leaveId = trim((string)($_POST['leave_id'] ?? ''));
