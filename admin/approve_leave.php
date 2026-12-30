@@ -214,8 +214,8 @@ $stReq = $pdo->prepare("SELECT * FROM leave_requests WHERE organization_id = ? O
             <?php foreach ($requests as $r): ?>
                 <tr>
                     <td><?= htmlspecialchars((string)$r['id'], ENT_QUOTES, 'UTF-8') ?></td>
-                    <td><?= htmlspecialchars($r['line_user_id']) ?></td>
-                    <td><b><?= htmlspecialchars($r['leave_type']) ?></b></td>
+                    <td><?= htmlspecialchars((string)($r['line_user_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                    <td><b><?= htmlspecialchars((string)($r['leave_type'] ?? ''), ENT_QUOTES, 'UTF-8') ?></b></td>
                     <td><?= $r['start_date'] ?> ถึง <?= $r['end_date'] ?></td>
                     <td><?= strtolower((string)($r['manager_status'] ?? '')) === 'approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
                     <td><?= strtolower((string)($r['hr_status'] ?? '')) === 'approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>

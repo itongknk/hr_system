@@ -1181,7 +1181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ดึงข้อมูลสำหรับแสดงผลจากตารางจริงใน company_db
 $employees = dbTableExists($pdo, 'employees')
-    ? (in_array('organization_id', $empCols, true) && $orgId !== '') ? safeFetchAll($pdo, "SELECT * FROM employees WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employees ORDER BY id ASC")
+    ? (is_array($empCols ?? null) && in_array('organization_id', $empCols, true) && $orgId !== '') ? safeFetchAll($pdo, "SELECT * FROM employees WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employees ORDER BY id ASC")
     : [];
 
 $leave_status_filter = trim((string)($_GET['leave_status'] ?? 'pending'));
@@ -1219,7 +1219,16 @@ if (dbTableExists($pdo, 'leave_requests')) {
     if ($hasStatus) {
         $pendWhere .= ($pendWhere !== '' ? ' AND ' : 'WHERE ') . "LOWER(COALESCE(lr.hr_status, lr.manager_status, '')) != 'rejected'";
     }
-    $pendOrgClause = ($pendWhere !== '' ? ' AND ' : 'WHERE ') . 'lr.organization_id = :oid'; $pending_leaves_count = (int)safeFetchColumn($pdo, "SELECT COUNT(*) FROM leave_requests lr {$pendWhere} {$pendOrgClause}", [':oid' => $orgId], 0);
+    $orgId = isset($orgId) ? trim((string)$orgId) : trim((string)($targetOrgId ?? $actor['organization_id'] ?? $_SESSION['organization_id'] ?? ''));
+if (!function_exists('hrHasColumn')) {
+    function hrHasColumn(PDO $pdo, string $table, string $col): bool {
+        if (!function_exists('dbGetColumns')) { return false; }
+        $cols = dbGetColumns($pdo, $table);
+        if (!is_array($cols)) { return false; }
+        return in_array($col, $cols, true) || array_key_exists($col, $cols);
+    }
+}
+$pendOrgClause = ($pendWhere !== '' ? ' AND ' : 'WHERE ') . 'lr.organization_id = :oid'; $pending_leaves_count = (int)safeFetchColumn($pdo, "SELECT COUNT(*) FROM leave_requests lr {$pendWhere} {$pendOrgClause}", [':oid' => $orgId], 0);
 
     $filterConds  = [];
     $filterParams = [];
@@ -1274,20 +1283,20 @@ if (dbTableExists($pdo, 'leave_requests')) {
 }
 
 $empCols = dbGetColumns($pdo, 'employees');
-$pending_emps = (dbTableExists($pdo, 'employees') && in_array('status', $empCols, true))
-    ? (in_array('organization_id', $empCols, true) && $orgId !== '') ? safeFetchAll($pdo, "SELECT * FROM employees WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employees WHERE LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC")
+$pending_emps = (dbTableExists($pdo, 'employees') && is_array($empCols ?? null) && in_array('status', $empCols, true))
+    ? (is_array($empCols ?? null) && in_array('organization_id', $empCols, true) && $orgId !== '') ? safeFetchAll($pdo, "SELECT * FROM employees WHERE organization_id = :oid AND LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM employees WHERE LOWER(COALESCE(status, '')) IN ('pending', 'waiting', 'unapproved') ORDER BY id DESC")
     : [];
 
 $departments = dbTableExists($pdo, 'departments')
-    ? ($orgId !== '' && dbColumnExists($pdo, 'departments', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM departments WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM departments ORDER BY id ASC")
+    ? ($orgId !== '' && hrHasColumn($pdo, 'departments', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM departments WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM departments ORDER BY id ASC")
     : [];
 
 $leave_types = dbTableExists($pdo, 'leave_types')
-    ? ($orgId !== '' && dbColumnExists($pdo, 'leave_types', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM leave_types WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM leave_types ORDER BY id ASC")
+    ? ($orgId !== '' && hrHasColumn($pdo, 'leave_types', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM leave_types WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM leave_types ORDER BY id ASC")
     : [];
 
 $branch_locs = dbTableExists($pdo, 'branch_locations')
-    ? ($orgId !== '' && dbColumnExists($pdo, 'branch_locations', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM branch_locations WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM branch_locations ORDER BY id ASC")
+    ? ($orgId !== '' && hrHasColumn($pdo, 'branch_locations', 'organization_id')) ? safeFetchAll($pdo, "SELECT * FROM branch_locations WHERE organization_id = :oid ORDER BY id ASC", [':oid' => $orgId]) : safeFetchAll($pdo, "SELECT * FROM branch_locations ORDER BY id ASC")
     : [];
 
 $shifts = $shiftTable !== ''

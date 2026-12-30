@@ -60,7 +60,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
                 <label class="form-label fw-bold small">แผนก</label>
                 <select name="department" class="form-select form-select-sm">
                     <option value="">-- ทุกแผนก --</option>
-                    <?php foreach ($departments as $d): 
+                    <?php foreach ((is_array($departments ?? null) ? $departments : []) as $d): 
                         $dName = $d['department_name'] ?? $d['name'] ?? ''; ?>
                         <option value="<?= htmlspecialchars($dName) ?>"><?= htmlspecialchars($dName) ?></option>
                     <?php endforeach; ?>
