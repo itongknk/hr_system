@@ -251,7 +251,7 @@ function buildReportDataset(
              . ($hasHire ? ", hire_date" : ", '' AS hire_date")
              . ($hasGps ? ", enforce_gps" : ", 0 AS enforce_gps")
              . ($hasMb ? ", allow_multi_branch" : ", 0 AS allow_multi_branch")
-             . " FROM `employees` WHERE 1=1";
+             . " FROM employees WHERE 1=1";
         $params = [];
         if ($effectiveBranch !== '') {
             $sql .= " AND COALESCE(branch, '') = :branch";
@@ -356,7 +356,7 @@ function buildReportDataset(
 
     if ($type === 'leave_balance') {
         $orgId = (string)($_SESSION['organization_id'] ?? '');
-        $typesRows = safeFetchAll($pdo, "SELECT type_name, default_days FROM `leave_types` ORDER BY id ASC");
+        $typesRows = safeFetchAll($pdo, "SELECT type_name, default_days FROM leave_types ORDER BY id ASC");
         $quotaTable = dbTableExists($pdo, 'employee_leave_quotas') ? 'employee_leave_quotas' : (dbTableExists($pdo, 'leave_quotas') ? 'leave_quotas' : '');
         $quotaMap = [];
         if ($quotaTable !== '') {
@@ -383,7 +383,7 @@ function buildReportDataset(
             $usedMap[(string)$uRow['line_user_id']][(string)$uRow['leave_type']] = (float)$uRow['cnt'];
         }
 
-        $sqlEmp = "SELECT line_user_id, full_name, branch, department FROM `employees` WHERE 1=1";
+        $sqlEmp = "SELECT line_user_id, full_name, branch, department FROM employees WHERE 1=1";
         $pEmp = [];
         if ($effectiveBranch !== '') {
             $sqlEmp .= " AND COALESCE(branch, '') = :b";
@@ -444,8 +444,8 @@ function buildReportDataset(
                        COUNT(*) AS total_logs,
                        MIN({$tlSchema['time_expr']}) AS first_log,
                        MAX({$tlSchema['time_expr']}) AS last_log
-                FROM `time_logs` tl
-                LEFT JOIN `employees` e ON e.line_user_id = tl.line_user_id
+                FROM time_logs tl
+                LEFT JOIN employees e ON e.line_user_id = tl.line_user_id
                 WHERE {$tlSchema['date_expr']} BETWEEN :s AND :e";
         $params = [':s' => $startDate, ':e' => $endDate];
         if ($effectiveBranch !== '') {
@@ -487,8 +487,8 @@ function buildReportDataset(
     $sql = "SELECT tl.id, {$tlSchema['date_expr']} AS log_date, {$tlSchema['time_expr']} AS log_time,
                    {$nameTlSql} AS full_name, {$brTlSql} AS branch_name, {$deptTlSql} AS dept_name,
                    {$tlSchema['type_expr']} AS log_type, {$tlSchema['status_expr']} AS log_status
-            FROM `time_logs` tl
-            LEFT JOIN `employees` e ON e.line_user_id = tl.line_user_id
+            FROM time_logs tl
+            LEFT JOIN employees e ON e.line_user_id = tl.line_user_id
             WHERE {$tlSchema['date_expr']} BETWEEN :s AND :e";
     $params = [':s' => $startDate, ':e' => $endDate];
     if ($effectiveBranch !== '') {
@@ -650,12 +650,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $endDate    = trim((string)($_POST['end_date'] ?? date('Y-m-d')));
             $reason     = trim((string)($_POST['reason'] ?? ''));
 
-            $empStmt = $pdo->prepare("SELECT `full_name`, `branch` FROM `employees` WHERE `line_user_id` = :uid LIMIT 1");
+            $empStmt = $pdo->prepare("SELECT full_name, branch FROM employees WHERE line_user_id = :uid LIMIT 1");
             $empStmt->execute([':uid' => $targetUid]);
             $empRow = $empStmt->fetch();
 
             $lrCols = dbGetColumns($pdo, 'leave_requests');
-            $insCols = ['`line_user_id`', '`leave_type`', '`start_date`', '`end_date`'];
+            $insCols = ['line_user_id', 'leave_type', 'start_date', 'end_date'];
             $insVals = [':uid', ':lt', ':sd', ':ed'];
             $insParams = [
                 ':uid' => $targetUid,
@@ -664,30 +664,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':ed'  => $endDate,
             ];
             if (in_array('full_name', $lrCols, true)) {
-                $insCols[] = '`full_name`';
+                $insCols[] = 'full_name';
                 $insVals[] = ':name';
                 $insParams[':name'] = (string)($empRow['full_name'] ?? $targetUid);
             }
             if (in_array('owner_branch', $lrCols, true)) {
-                $insCols[] = '`owner_branch`';
+                $insCols[] = 'owner_branch';
                 $insVals[] = ':br';
                 $insParams[':br'] = (string)($empRow['branch'] ?? '');
             }
             if (in_array('reason', $lrCols, true)) {
-                $insCols[] = '`reason`';
+                $insCols[] = 'reason';
                 $insVals[] = ':rsn';
                 $insParams[':rsn'] = $reason;
             }
             if (in_array('manager_status', $lrCols, true)) {
-                $insCols[] = '`manager_status`';
+                $insCols[] = 'manager_status';
                 $insVals[] = "'Approved'";
             }
             if (in_array('hr_status', $lrCols, true)) {
-                $insCols[] = '`hr_status`';
+                $insCols[] = 'hr_status';
                 $insVals[] = "'Pending'";
             }
             if (in_array('status', $lrCols, true)) {
-                $insCols[] = '`status`';
+                $insCols[] = 'status';
                 $insVals[] = "'Pending'";
             }
 
@@ -731,7 +731,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $empCols = dbGetColumns($pdo, 'employees');
             $defaultBranchId = null;
             if ($branch !== '' && dbTableExists($pdo, 'branch_locations')) {
-                $bLookup = $pdo->prepare("SELECT `id` FROM `branch_locations` WHERE `branch_name` = :bn LIMIT 1");
+                $bLookup = $pdo->prepare("SELECT id FROM branch_locations WHERE branch_name = :bn LIMIT 1");
                 $bLookup->execute([':bn' => $branch]);
                 $foundBId = $bLookup->fetchColumn();
                 if ($foundBId !== false) {
@@ -739,17 +739,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            $setParts = ["`full_name` = :fn", "`department` = :dp", "`branch` = :br", "`role` = :rl"];
+            $setParts = ["full_name = :fn", "department = :dp", "branch = :br", "role = :rl"];
             $params   = [':fn' => $fullName, ':dp' => $department, ':br' => $branch, ':rl' => $dbRole, ':id' => $empId];
-            if (in_array('default_branch_id', $empCols, true)) { $setParts[] = "`default_branch_id` = :dbid"; $params[':dbid'] = $defaultBranchId; }
-            if (in_array('shift_id', $empCols, true)) { $setParts[] = "`shift_id` = :sid"; $params[':sid'] = $shiftId; }
-            if (in_array('avatar', $empCols, true)) { $setParts[] = "`avatar` = :av"; $params[':av'] = $avatar; }
-            if (in_array('hire_date', $empCols, true)) { $setParts[] = "`hire_date` = :hd"; $params[':hd'] = ($hireDate !== '' ? $hireDate : null); }
-            if (in_array('bio', $empCols, true)) { $setParts[] = "`bio` = :bio"; $params[':bio'] = $bio; }
-            if (in_array('enforce_gps', $empCols, true)) { $setParts[] = "`enforce_gps` = :eg"; $params[':eg'] = $enforceGps; }
-            if (in_array('allow_multi_branch', $empCols, true)) { $setParts[] = "`allow_multi_branch` = :mb"; $params[':mb'] = $allowMultiBr; }
+            if (in_array('default_branch_id', $empCols, true)) { $setParts[] = "default_branch_id = :dbid"; $params[':dbid'] = $defaultBranchId; }
+            if (in_array('shift_id', $empCols, true)) { $setParts[] = "shift_id = :sid"; $params[':sid'] = $shiftId; }
+            if (in_array('avatar', $empCols, true)) { $setParts[] = "avatar = :av"; $params[':av'] = $avatar; }
+            if (in_array('hire_date', $empCols, true)) { $setParts[] = "hire_date = :hd"; $params[':hd'] = ($hireDate !== '' ? $hireDate : null); }
+            if (in_array('bio', $empCols, true)) { $setParts[] = "bio = :bio"; $params[':bio'] = $bio; }
+            if (in_array('enforce_gps', $empCols, true)) { $setParts[] = "enforce_gps = :eg"; $params[':eg'] = $enforceGps; }
+            if (in_array('allow_multi_branch', $empCols, true)) { $setParts[] = "allow_multi_branch = :mb"; $params[':mb'] = $allowMultiBr; }
 
-            $pdo->prepare("UPDATE `employees` SET " . implode(', ', $setParts) . " WHERE `id` = :id")->execute($params);
+            $pdo->prepare("UPDATE employees SET " . implode(', ', $setParts) . " WHERE id = :id")->execute($params);
 
             $targetRowStmt = $pdo->prepare("SELECT id, line_user_id, role_code, default_branch_id FROM employees WHERE id = :id AND organization_id = :oid LIMIT 1");
             $targetRowStmt->execute([':id' => $empId, ':oid' => $orgId]);
@@ -781,7 +781,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (dbTableExists($pdo, 'employee_allowed_shifts')) {
                 if ($orgId !== '' && dbColumnExists($pdo, 'employee_allowed_shifts', 'organization_id')) { $st = $pdo->prepare("DELETE FROM employee_allowed_shifts WHERE employee_id = :id AND organization_id = :oid"); $st->execute([':id' => $empId, ':oid' => $orgId]); } else { $pdo->prepare("DELETE FROM employee_allowed_shifts WHERE employee_id = :id")->execute([':id' => $empId]); }
                 if (!empty($_POST['allowed_shift_ids']) && is_array($_POST['allowed_shift_ids'])) {
-                    $insS = $pdo->prepare("INSERT INTO `employee_allowed_shifts` (`employee_id`, `shift_id`) VALUES (:eid, :sid)");
+                    $insS = $pdo->prepare("INSERT INTO employee_allowed_shifts (employee_id, shift_id) VALUES (:eid, :sid)");
                     foreach ($_POST['allowed_shift_ids'] as $sIdVal) {
                         $insS->execute([':eid' => $empId, ':sid' => (int)$sIdVal]);
                     }
@@ -793,18 +793,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (in_array('employee_id', $crCols, true)) {
                     if ($orgId !== '' && dbColumnExists($pdo, 'employee_case_rules', 'organization_id')) { $st = $pdo->prepare("DELETE FROM employee_case_rules WHERE employee_id = :id AND organization_id = :oid"); $st->execute([':id' => $empId, ':oid' => $orgId]); } else { $st = $pdo->prepare("DELETE FROM employee_case_rules WHERE employee_id IN (SELECT id FROM employees WHERE id::text = :id AND organization_id = :oid)"); $st->execute([':id' => (string)$empId, ':oid' => $orgId]); }
                     if (!empty($_POST['case_rules']) && is_array($_POST['case_rules'])) {
-                        $insCols = ['`employee_id`', '`rule_code`', '`rule_value`'];
+                        $insCols = ['employee_id', 'rule_code', 'rule_value'];
                         $insVals = [':eid', ':rc', ':rv'];
                         $hasEf  = in_array('effective_from', $crCols, true);
                         $hasEt  = in_array('effective_to', $crCols, true);
                         $hasRm  = in_array('remark', $crCols, true);
                         $hasAct = in_array('is_active', $crCols, true);
-                        if ($hasEf)  { $insCols[] = '`effective_from`'; $insVals[] = ':ef'; }
-                        if ($hasEt)  { $insCols[] = '`effective_to`';   $insVals[] = ':et'; }
-                        if ($hasRm)  { $insCols[] = '`remark`';         $insVals[] = ':rm'; }
-                        if ($hasAct) { $insCols[] = '`is_active`';      $insVals[] = ':act'; }
+                        if ($hasEf)  { $insCols[] = 'effective_from'; $insVals[] = ':ef'; }
+                        if ($hasEt)  { $insCols[] = 'effective_to';   $insVals[] = ':et'; }
+                        if ($hasRm)  { $insCols[] = 'remark';         $insVals[] = ':rm'; }
+                        if ($hasAct) { $insCols[] = 'is_active';      $insVals[] = ':act'; }
 
-                        $insR = $pdo->prepare("INSERT INTO `employee_case_rules` (" . implode(', ', $insCols) . ") VALUES (" . implode(', ', $insVals) . ")");
+                        $insR = $pdo->prepare("INSERT INTO employee_case_rules (" . implode(', ', $insCols) . ") VALUES (" . implode(', ', $insVals) . ")");
                         foreach ($_POST['case_rules'] as $crItem) {
                             if (!is_array($crItem)) {
                                 continue;
@@ -828,7 +828,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($quotaTable !== '' && !empty($_POST['leave_quota']) && is_array($_POST['leave_quota'])) {
                 $qCols = dbGetColumns($pdo, $quotaTable);
-                $uStmt = $pdo->prepare("SELECT `line_user_id` FROM `employees` WHERE `id` = :id LIMIT 1");
+                $uStmt = $pdo->prepare("SELECT line_user_id FROM employees WHERE id = :id LIMIT 1");
                 $uStmt->execute([':id' => $empId]);
                 $uLineId = (string)$uStmt->fetchColumn();
                 $uidCol = in_array('line_user_id', $qCols, true) ? 'line_user_id' : (in_array('employee_id', $qCols, true) ? 'employee_id' : '');
@@ -852,7 +852,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($is_admin_or_hr && isset($_POST['action_department']) && $_POST['action_department'] === 'add') {
             $dName = trim((string)($_POST['department_name'] ?? ''));
             if ($dName !== '') {
-                $pdo->prepare("INSERT INTO `departments` (`department_name`) VALUES (:n)")->execute([':n' => $dName]);
+                $pdo->prepare("INSERT INTO departments (department_name) VALUES (:n)")->execute([':n' => $dName]);
             }
             header('Location: index.php?tab=dept-panel&msg=dept_saved');
             exit;
@@ -861,7 +861,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dId   = (int)$_POST['update_dept_id'];
             $dName = trim((string)($_POST['department_name'] ?? ''));
             if ($dName !== '') {
-                $pdo->prepare("UPDATE `departments` SET `department_name` = :n WHERE `id` = :id")->execute([':n' => $dName, ':id' => $dId]);
+                $pdo->prepare("UPDATE departments SET department_name = :n WHERE id = :id")->execute([':n' => $dName, ':id' => $dId]);
             }
             header('Location: index.php?tab=dept-panel&msg=dept_updated');
             exit;
@@ -877,7 +877,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tName = trim((string)($_POST['type_name'] ?? ''));
             $tDays = (float)($_POST['default_days'] ?? 0);
             if ($tName !== '') {
-                $pdo->prepare("INSERT INTO `leave_types` (`type_name`, `default_days`) VALUES (:n, :d)")->execute([':n' => $tName, ':d' => $tDays]);
+                $pdo->prepare("INSERT INTO leave_types (type_name, default_days) VALUES (:n, :d)")->execute([':n' => $tName, ':d' => $tDays]);
             }
             header('Location: index.php?tab=leave-type-panel&msg=leavetype_saved');
             exit;
@@ -887,7 +887,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tName = trim((string)($_POST['type_name'] ?? ''));
             $tDays = (float)($_POST['default_days'] ?? 0);
             if ($tName !== '') {
-                $pdo->prepare("UPDATE `leave_types` SET `type_name` = :n, `default_days` = :d WHERE `id` = :id")->execute([':n' => $tName, ':d' => $tDays, ':id' => $ltId]);
+                $pdo->prepare("UPDATE leave_types SET type_name = :n, default_days = :d WHERE id = :id")->execute([':n' => $tName, ':d' => $tDays, ':id' => $ltId]);
             }
             header('Location: index.php?tab=leave-type-panel&msg=leavetype_updated');
             exit;
@@ -912,7 +912,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: index.php?tab=location-panel&msg=invalid_gps&type=danger&detail=' . urlencode($errCoord));
                 exit;
             }
-            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("INSERT INTO `branch_locations` (`branch_name`, `latitude`, `longitude`, `radius_meters`, `google_maps_url`, `is_active`) VALUES (:n, :lat, :lng, :rad, :url, :act)")
+            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("INSERT INTO branch_locations (branch_name, latitude, longitude, radius_meters, google_maps_url, is_active) VALUES (:n, :lat, :lng, :rad, :url, :act)")
                 ->execute([':n' => $bName, ':lat' => $lat, ':lng' => $lng, ':rad' => $rad, ':url' => $mapsUrl, ':act' => $active]); }
             header('Location: index.php?tab=location-panel&msg=branch_saved');
             exit;
@@ -931,7 +931,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: index.php?tab=location-panel&msg=invalid_gps&type=danger&detail=' . urlencode($errCoord));
                 exit;
             }
-            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("UPDATE `branch_locations` SET `branch_name` = :n, `latitude` = :lat, `longitude` = :lng, `radius_meters` = :rad, `google_maps_url` = :url, `is_active` = :act WHERE `id` = :id")
+            if (dbTableExists($pdo, 'branch_locations')) { $pdo->prepare("UPDATE branch_locations SET branch_name = :n, latitude = :lat, longitude = :lng, radius_meters = :rad, google_maps_url = :url, is_active = :act WHERE id = :id")
                 ->execute([':n' => $bName, ':lat' => $lat, ':lng' => $lng, ':rad' => $rad, ':url' => $mapsUrl, ':act' => $active, ':id' => $bId]); }
             header('Location: index.php?tab=location-panel&msg=branch_updated');
             exit;
@@ -948,7 +948,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sStart = substr(trim((string)($_POST['start_time'] ?? '08:30')) . ':00', 0, 8);
             $sEnd   = substr(trim((string)($_POST['end_time'] ?? '17:30')) . ':00', 0, 8);
             if ($sName !== '') {
-                $pdo->prepare("INSERT INTO `{$shiftTable}` (`shift_name`, `work_start_time`, `work_end_time`) VALUES (:n, :st, :et)")
+                $pdo->prepare("INSERT INTO `{$shiftTable}` (shift_name, work_start_time, work_end_time) VALUES (:n, :st, :et)")
                     ->execute([':n' => $sName, ':st' => $sStart, ':et' => $sEnd]);
             }
             header('Location: index.php?tab=location-panel&msg=shift_saved');
@@ -960,7 +960,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sStart = substr(trim((string)($_POST['start_time'] ?? '08:30')) . ':00', 0, 8);
             $sEnd   = substr(trim((string)($_POST['end_time'] ?? '17:30')) . ':00', 0, 8);
             if ($sName !== '') {
-                $pdo->prepare("UPDATE `{$shiftTable}` SET `shift_name` = :n, `work_start_time` = :st, `work_end_time` = :et WHERE `id` = :id")
+                $pdo->prepare("UPDATE `{$shiftTable}` SET shift_name = :n, work_start_time = :st, work_end_time = :et WHERE id = :id")
                     ->execute([':n' => $sName, ':st' => $sStart, ':et' => $sEnd, ':id' => $sId]);
             }
             header('Location: index.php?tab=location-panel&msg=shift_updated');
@@ -984,9 +984,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $secretKeys = ['line_access_token', 'line_channel_secret', 'google_drive_service_account_json'];
-            $selExisting = $pdo->prepare("SELECT `id`, `setting_value` FROM `{$settingsTable}` WHERE `setting_key` = :k LIMIT 1");
-            $updSetting  = $pdo->prepare("UPDATE `{$settingsTable}` SET `setting_value` = :v WHERE `id` = :id");
-            $insSetting  = $pdo->prepare("INSERT INTO `{$settingsTable}` (`setting_key`, `setting_value`) VALUES (:k, :v)");
+            $selExisting = $pdo->prepare("SELECT id, setting_value FROM `{$settingsTable}` WHERE setting_key = :k LIMIT 1");
+            $updSetting  = $pdo->prepare("UPDATE `{$settingsTable}` SET setting_value = :v WHERE id = :id");
+            $insSetting  = $pdo->prepare("INSERT INTO `{$settingsTable}` (setting_key, setting_value) VALUES (:k, :v)");
 
             $auditCols = dbGetColumns($pdo, 'settings_audit_logs');
             $hasAuditTable = !empty($auditCols);
@@ -1007,7 +1007,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $valsList[] = ':at';
                 }
                 $auditIns = $pdo->prepare(
-                    "INSERT INTO `settings_audit_logs` (" . implode(', ', $colsList) . ") VALUES (" . implode(', ', $valsList) . ")"
+                    "INSERT INTO settings_audit_logs (" . implode(', ', $colsList) . ") VALUES (" . implode(', ', $valsList) . ")"
                 );
             }
             $nowStr = date('Y-m-d H:i:s');
@@ -1288,7 +1288,7 @@ $shifts = $shiftTable !== ''
     : [];
 
 $settings_audit_logs = dbTableExists($pdo, 'settings_audit_logs')
-    ? safeFetchAll($pdo, "SELECT * FROM `settings_audit_logs` ORDER BY id DESC LIMIT 30")
+    ? safeFetchAll($pdo, "SELECT * FROM settings_audit_logs ORDER BY id DESC LIMIT 30")
     : [];
 
 $allEmployeeQuotas = [];
@@ -1312,7 +1312,7 @@ if (dbTableExists($pdo, 'employee_allowed_branches')) {
 
 $empAllowedShiftsMap = [];
 if (dbTableExists($pdo, 'employee_allowed_shifts')) {
-    foreach (safeFetchAll($pdo, "SELECT employee_id, shift_id FROM `employee_allowed_shifts`") as $asRow) {
+    foreach (safeFetchAll($pdo, "SELECT employee_id, shift_id FROM employee_allowed_shifts") as $asRow) {
         $empAllowedShiftsMap[(int)$asRow['employee_id']][] = (int)$asRow['shift_id'];
     }
 }
@@ -1328,7 +1328,7 @@ $todayStr     = date('Y-m-d');
 $totalEmps    = count($employees);
 $tlSummarySchema = resolveTimeLogsSchema($pdo);
 $todayClockIn = dbTableExists($pdo, 'time_logs')
-    ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM `time_logs` tl WHERE {$tlSummarySchema['date_expr']} = :d", [':d' => $todayStr], 0)
+    ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT line_user_id) FROM time_logs tl WHERE {$tlSummarySchema['date_expr']} = :d", [':d' => $todayStr], 0)
     : 0;
 $todayLeaves  = dbTableExists($pdo, 'leave_requests')
     ? (int)safeFetchColumn($pdo, "SELECT COUNT(DISTINCT employee_id) FROM leave_requests WHERE organization_id = :oid AND LOWER(COALESCE(hr_status, '')) = 'approved' AND start_date <= :d AND end_date >= :d", [':oid' => $orgId, ':d' => $todayStr], 0)
