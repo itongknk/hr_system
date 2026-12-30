@@ -75,6 +75,7 @@ function sendLinePushNotification($toLineUserId, $messageText) {
 
 // ประมวลผลการอนุมัติ 2 ขั้นตอน
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
+    require_csrf();
     $leaveId = intval($_POST['leave_id']);
     $role    = $_POST['approver_role']; // 'manager' หรือ 'hr'
     $approverName = $_POST['approver_name'] ?? 'Admin System';
@@ -93,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
 
         if ($role === 'manager') {
             // อนุมัติขั้นที่ 1
-            $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ? AND organization_id = ?");
+            $upd = $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved', manager_approved_by = ?, manager_approved_at = NOW() WHERE id = ? AND organization_id = ? AND COALESCE(is_locked, FALSE) = FALSE AND manager_status = 'Pending'");
             $upd->execute([$approverName, $leaveId, $orgId]);
                 $quotaYear = (int)(new DateTime($leave['start_date']))->format('Y');
 
@@ -118,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
                 $days = $d1->diff($d2)->days + 1;
 
                 // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)
-                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', is_locked = TRUE, hr_approved_by = ?, hr_approved_at = NOW() WHERE id = ? AND organization_id = ?");
+                $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', is_locked = TRUE, hr_approved_by = ?, hr_approved_at = NOW() WHERE id = ? AND organization_id = ? AND COALESCE(is_locked, FALSE) = FALSE AND manager_status = 'Approved' AND hr_status = 'Pending'");
                 $upd->execute([$approverName, $leaveId, $orgId]);
 
                 /* HR_QUOTA_SYNC_V2 */
@@ -222,14 +223,14 @@ $stReq = $pdo->prepare("SELECT * FROM leave_requests WHERE organization_id = ? O
                     <td>
                         <?php if ($r['is_locked'] == 0): ?>
                             <?php if ($r['manager_status'] === 'Pending'): ?>
-                                <form method="POST" style="display:inline;">
+                                <form method="POST" style="display:inline;" onsubmit="const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.dataset.orig=b.textContent;b.textContent='กำลังบันทึก...';}"><?= csrf_field() ?>
                                     <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
                                     <input type="hidden" name="approver_role" value="manager">
                                     <input type="hidden" name="approver_name" value="<?= htmlspecialchars($actorName, ENT_QUOTES) ?>">
                                     <button type="submit" name="action_approve" class="btn-m">1️⃣ Manager อนุมัติ</button>
                                 </form>
                             <?php elseif ($isFullOrgApprover && $r['manager_status'] === 'Approved' && $r['hr_status'] === 'Pending'): ?>
-                                <form method="POST" style="display:inline;">
+                                <form method="POST" style="display:inline;" onsubmit="const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.dataset.orig=b.textContent;b.textContent='กำลังบันทึก...';}"><?= csrf_field() ?>
                                     <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
                                     <input type="hidden" name="approver_role" value="hr">
                                     <input type="hidden" name="approver_name" value="<?= htmlspecialchars($actorName, ENT_QUOTES) ?>">
