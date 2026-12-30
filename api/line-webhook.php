@@ -23,10 +23,13 @@ if (isset($_GET['line_login_token']) && is_string($_GET['line_login_token'])) {
     $rawToken = trim($_GET['line_login_token']);
     if (preg_match('/^[a-f0-9]{64}$/', $rawToken)) {
         $tokenHash = hash('sha256', $rawToken);
-        $st = $pdo->prepare("SELECT t.expires_at, t.used_at, e.*, o.is_active AS org_active FROM line_login_tokens t JOIN employees e ON e.line_user_id = t.line_user_id AND e.organization_id = t.organization_id JOIN organizations o ON o.id = e.organization_id WHERE t.token_hash = :th LIMIT 1");
+        $st = $pdo->prepare("SELECT t.expires_at, t.used_at, e.*, o.is_active AS org_active, o.status AS org_status, o.trial_ends_at AS org_trial_ends_at FROM line_login_tokens t JOIN employees e ON e.line_user_id = t.line_user_id AND e.organization_id = t.organization_id JOIN organizations o ON o.id = e.organization_id WHERE t.token_hash = :th LIMIT 1");
         $st->execute([':th' => $tokenHash]);
         $row = $st->fetch();
-        if ($row && $row['org_active'] && $row['status'] === 'active' && strtotime((string)$row['expires_at']) >= time()) {
+        /* ORG_TRIAL_WEBHOOK_GUARD_V1 */
+        $orgStatusTok = strtolower((string)($row['org_status'] ?? ''));
+        $trialExpTok = ($orgStatusTok === 'trial' && !empty($row['org_trial_ends_at']) && strtotime((string)$row['org_trial_ends_at']) < time());
+        if ($row && $row['org_active'] && $orgStatusTok !== 'suspended' && $orgStatusTok !== 'expired' && !$trialExpTok && $row['status'] === 'active' && strtotime((string)$row['expires_at']) >= time()) {
             if (empty($row['used_at'])) {
                 $pdo->prepare("UPDATE line_login_tokens SET used_at = NOW() WHERE token_hash = :th")->execute([':th' => $tokenHash]);
             }
@@ -72,7 +75,7 @@ foreach (($data['events'] ?? []) as $event) {
     $messages = [];
     $resolvedOrgId = null;
     try {
-        $stEmp = $pdo->prepare("SELECT e.*, o.name AS org_name FROM employees e JOIN organizations o ON o.id = e.organization_id WHERE e.line_user_id = :lid AND COALESCE(o.is_active, true) = true ORDER BY CASE WHEN e.status = 'active' THEN 0 ELSE 1 END, e.created_at DESC LIMIT 1");
+        $stEmp = $pdo->prepare("SELECT e.*, o.name AS org_name, o.status AS org_status, o.trial_ends_at AS org_trial_ends_at FROM employees e JOIN organizations o ON o.id = e.organization_id WHERE e.line_user_id = :lid AND COALESCE(o.is_active, true) = true ORDER BY CASE WHEN e.status = 'active' THEN 0 ELSE 1 END, e.created_at DESC LIMIT 1");
         $stEmp->execute([':lid' => $lineUid]);
         $emp = $stEmp->fetch();
         if (is_array($emp) && !empty($emp['organization_id'])) { $resolvedOrgId = (string)$emp['organization_id']; }
@@ -96,6 +99,8 @@ foreach (($data['events'] ?? []) as $event) {
                     ]]
                 ]
             ];
+        } elseif (in_array(strtolower((string)($emp['org_status'] ?? '')), ['suspended', 'expired'], true) || (strtolower((string)($emp['org_status'] ?? '')) === 'trial' && !empty($emp['org_trial_ends_at']) && strtotime((string)$emp['org_trial_ends_at']) < time())) {
+            $messages[] = ['type' => 'text', 'text' => "องค์กร {$emp['org_name']} หมดอายุการใช้งานหรือถูกระงับชั่วคราว กรุณาติดต่อผู้ดูแลระบบครับ"];
         } elseif ($emp['status'] !== 'active') {
             $messages[] = ['type' => 'text', 'text' => "บัญชีของคุณ ({$emp['full_name']}) อยู่ระหว่างรอฝ่ายบุคคล (HR) อนุมัติสิทธิ์ครับ"];
         } else {
