@@ -158,6 +158,8 @@ $stT = $pdo->prepare(
      LIMIT 100'
 );
 $stT->execute([':oid' => $orgId]);
+$maintTemplates = [];
+try { $stTpl = $pdo->prepare("SELECT id, name, category, default_priority, description_template, checklist_json FROM public.maintenance_templates WHERE organization_id = :oid AND is_active = TRUE ORDER BY id ASC"); $stTpl->execute([":oid" => $orgId]); $maintTemplates = $stTpl->fetchAll(PDO::FETCH_ASSOC) ?: []; } catch (Throwable $e) { $maintTemplates = []; }
 $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
 ?><!DOCTYPE html>
 <html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>แจ้งซ่อมบำรุง</title>
@@ -170,6 +172,7 @@ $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
 <div class="card border-0 shadow-sm p-3 mb-4">
   <h6 class="fw-bold mb-2">เปิดใบแจ้งซ่อมใหม่</h6>
   <form method="POST" class="row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="create_ticket">
+<div class="col-12"><div class="d-flex flex-wrap align-items-center gap-2"><label for="maintenanceTemplateSelect" class="form-label form-label-sm mb-0 text-muted">เน€เธ—เธกเน€เธเธฅเธ•เธเธฑเธเธซเธฒ:</label><select id="maintenanceTemplateSelect" class="form-select form-select-sm" style="max-width:340px"><option value="">-- เน€เธฅเธทเธญเธเธเธธเธ”เน€เธ—เธกเน€เธเธฅเธ•เธเธฑเธเธซเธฒ (เนเธกเนเธเธฑเธเธเธฑเธ) --</option><?php foreach ($maintTemplates as $tpl): ?><option value="<?= (int)$tpl["id"] ?>"><?= e((string)$tpl["name"]) ?> (<?= e((string)$tpl["default_priority"]) ?>)</option><?php endforeach; ?></select><small id="maintenanceTemplateChecklist" class="text-muted"></small></div></div>
     <div class="col-md-3"><input type="text" name="title" class="form-control form-control-sm" placeholder="หัวข้อแจ้งซ่อม *" required></div>
     <div class="col-md-2"><select name="branch_id" class="form-select form-select-sm"><option value="">-- สาขา --</option><?php foreach ($branches as $b): ?><option value="<?= e((string)$b['id']) ?>"><?= e((string)$b['name']) ?></option><?php endforeach; ?></select></div>
     <div class="col-md-2"><input type="text" name="category" class="form-control form-control-sm" placeholder="หมวด เช่น แอร์/ไฟฟ้า"></div>
@@ -239,4 +242,5 @@ foreach ($tickets as $rowKpi) {
   <?php endif; ?>
 </tr>
 <?php endforeach; ?></tbody></table></div></div>
-</div></body></html>
+</div><script>(()=>{const tpls=<?= json_encode($maintTemplates, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;const s=document.getElementById("maintenanceTemplateSelect"),c=document.getElementById("maintenanceTemplateChecklist"),f=s?s.closest("form"):null;if(!s||!f)return;s.addEventListener("change",()=>{const x=tpls.find(i=>String(i.id)===s.value);if(!x){if(c)c.textContent="";return;}const ti=f.querySelector("[name=title]"),ca=f.querySelector("[name=category]"),pr=f.querySelector("[name=priority]"),de=f.querySelector("[name=description]");if(ti)ti.value=x.name||"";if(ca)ca.value=x.category||"";if(pr&&x.default_priority)pr.value=x.default_priority;if(de)de.value=x.description_template||"";let k=[];try{k=Array.isArray(x.checklist_json)?x.checklist_json:JSON.parse(x.checklist_json||"[]");}catch(_){k=[];}if(c)c.textContent=k.length?"เน€เธเนเธเธฅเธดเธชเธ•เน: "+k.join(" โ€ข "):"";});})();</script>
+</body></html>
