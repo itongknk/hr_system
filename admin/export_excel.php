@@ -58,7 +58,7 @@ $branchScope = getBranchScope($actor, $requestedBranch !== '' ? $requestedBranch
 
 $deptFilter = trim((string)($_GET['department'] ?? ($_GET['department_id'] ?? '')));
 $roleFilter = strtolower(trim((string)($_GET['role'] ?? '')));
-if (!in_array($roleFilter, ['', 'employee', 'manager', 'hr', 'admin'], true)) {
+if (!in_array($roleFilter, ['', 'employee', 'manager', 'branch_manager', 'technician', 'hr', 'executive', 'org_admin', 'super_admin', 'admin'], true)) {
     $roleFilter = '';
 }
 

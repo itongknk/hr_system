@@ -734,7 +734,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($current_user_role !== 'admin' && $dbRole === 'admin') {
                 $dbRole = 'hr';
             }
-            if (!in_array($dbRole, ['employee', 'manager', 'hr', 'admin'], true)) {
+            if (!in_array($dbRole, ['employee', 'manager', 'hr', 'admin', 'technician'], true)) {
                 $dbRole = 'employee';
             }
 

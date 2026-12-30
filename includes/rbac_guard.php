@@ -166,7 +166,7 @@ function hrCanApproveLeaveFor(PDO $pdo, array $actor, array $targetEmployee): bo
         return hrCanAccessEmployeeSubdata($pdo, $actor, $targetId);
     }
     // ผู้จัดการสาขา อนุมัติได้ทั้ง manager และ employee ในสาขาตนเอง
-    if ($role === 'branch_manager' && in_array($tRole, ['manager', 'employee'], true)) {
+    if ($role === 'branch_manager' && in_array($tRole, ['manager', 'employee', 'technician'], true)) {
         return hrCanAccessEmployeeSubdata($pdo, $actor, $targetId);
     }
     // หัวหน้าแผนก อนุมัติได้เฉพาะ employee ในสาขาและแผนกตนเอง
