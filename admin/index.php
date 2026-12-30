@@ -67,6 +67,9 @@ function normalizeAdminRole(string $role): string {
         'branch_manager' => 'manager',
         'supervisor'     => 'manager',
         'staff'          => 'manager',
+        'technician'       => 'technician',
+        'tech'             => 'technician',
+        'maintenance_tech' => 'technician',
         'employee'       => 'employee',
     ];
     return $aliases[$r] ?? 'employee';
