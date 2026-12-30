@@ -1,20 +1,19 @@
-# HR System (Multi-Tenant)
+# HR System (Docker + PostgreSQL + PHP)
 
-ระบบบริหารจัดการทรัพยากรบุคคลแบบ Multi-Tenant พัฒนาด้วย PHP และ PostgreSQL รันบน Docker (`hr_app`, `hr_postgres`) ผูกขอบเขตข้อมูลทุกตารางหลัก (`branches`, `departments`, `employees`, `leave_requests`) ด้วย `organization_id` แบบ UUID
+ระบบบริหารงานบุคคลแบบ Multi-Tenant บน Docker Compose และ PostgreSQL 16 พร้อมระบบคุมสิทธิ์รายองค์กร (`organization_modules`), นโยบายสลับกะ/ลงเวลา (`organization_settings`), โมดูลสลับกะ (`shift_swap_requests`), และโมดูลแจ้งซ่อม (`maintenance_requests`)
 
-## สถานะล่าสุด (ณ คอมมิต `cea5411`)
-- **Syntax Check (`php -l`):** ผ่านทั้งหมดใน `hr_app` สำหรับ `api/api.php`, `api/import_employees.php` และ `includes/rbac_guard.php`
-- **Tenant Isolation (`api/api.php`):** บังคับ `organization_id` ใน `create_branch`, ตรวจสาขาในองค์กรเดียวกันสำหรับ `create_department` (UUID) และตรวจ `$stmt->rowCount() === 0` ใน `update_leave`
-- **CSV Import (`api/import_employees.php`):** รองรับ `dry_run` และตรวจซ้ำ 3 ระดับ พร้อม audit log ใน `includes/rbac_guard.php`
+## สถาปัตยกรรมและพอร์ตจริง
+- **Web / Nginx:** `hr_nginx` (`0.0.0.0:8082->80/tcp`)
+- **PHP-FPM App:** `hr_app` (`9000/tcp`)
+- **Database:** `hr_postgres` (`postgres:16-alpine`, DB: `hr_system_db`, User: `hr_user`)
+- **Worker:** `hr_worker_drive_export` (`9000/tcp`)
+- **Deploy:** PHP stateful + PostgreSQL + Worker เหมาะกับ GitHub Actions + VPS/Docker ส่วน Vercel เหมาะกับ Frontend/UI แยก (React/Next.js)
 
 ## โครงสร้างไฟล์หลัก
-- `api/api.php` — Endpoint สาขา แผนก พนักงาน และคำขอลา
-- `api/import_employees.php` — นำเข้าพนักงานจาก CSV และตรวจความขัดแย้งข้ามองค์กร
-- `includes/rbac_guard.php` — RBAC, CSRF และ `audit_logs`
-- `admin/` — หน้าและสคริปต์ฝั่งผู้ดูแลระบบ
-
-## งานที่เหลือ
-- [ ] ตรวจ `git diff` ของ `api/import_employees.php` และ `includes/rbac_guard.php`
-- [ ] แก้ `create_employee` ให้รองรับ `department_id` แบบ UUID
-- [ ] เติม `JSON_UNESCAPED_UNICODE` ให้ `403` ของ `update_leave`
-- [ ] ทดสอบ End-to-End (`dry_run=1` และ `update_leave` ข้ามองค์กร)
+- `includes/rbac_guard.php` — `hrRequireRole()`, `hrIsOrgModuleEnabled()`, `hrRequireOrgModule()`
+- `includes/admin_nav.php` — เมนูแอดมินและ Guard ซ่อน/แสดง `shift_swap.php` กับ `maintenance.php`
+- `admin/manage_organizations.php` — Super Admin จัดการองค์กรและ `toggle_module`
+- `admin/org_settings.php` — ตั้งค่าโครงสร้างองค์กรและ `save_org_settings`
+- `admin/shift_swap.php` — โมดูลสลับกะ (`pending_peer` -> `pending_manager` -> `approved` / `rejected` / `cancelled`)
+- `admin/maintenance.php` — โมดูลแจ้งซ่อม (`open` / `in_progress` / `resolved` / `closed`)
+- `database/migrations/` — SQL แบบ idempotent (`CREATE TABLE IF NOT EXISTS`, `ON CONFLICT`)

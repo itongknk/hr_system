@@ -1,0 +1,142 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../includes/config.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/rbac_guard.php';
+
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager', 'employee']);
+$orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
+if ($orgId === '') { exit('Organization not found'); }
+
+hrRequireOrgModule($pdo, $orgId, 'maintenance');
+
+$actorId   = (string)($actor['id'] ?? '');
+$actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? 'employee');
+$isStaff   = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager'], true);
+
+$msg = '';
+$err = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf();
+    $act = (string)($_POST['action'] ?? '');
+    try {
+        if ($act === 'create_ticket') {
+            $title = trim((string)($_POST['title'] ?? ''));
+            $cat   = trim((string)($_POST['category'] ?? 'general'));
+            $prio  = (string)($_POST['priority'] ?? 'normal');
+            $desc  = trim((string)($_POST['description'] ?? ''));
+            $bid   = trim((string)($_POST['branch_id'] ?? ''));
+
+            if ($title === '') { throw new RuntimeException('กรุณาระบุหัวข้อแจ้งซ่อม'); }
+            if (!in_array($prio, ['low', 'normal', 'high', 'urgent'], true)) { $prio = 'normal'; }
+
+            $pdo->prepare(
+                'INSERT INTO public.maintenance_requests (
+                    organization_id, branch_id, reporter_employee_id, title, category, priority, status, description
+                 ) VALUES (:oid, :bid, :rid, :title, :cat, :prio, :st, :descr)'
+            )->execute([
+                ':oid'   => $orgId,
+                ':bid'   => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $bid) ? $bid : null,
+                ':rid'   => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null,
+                ':title' => $title,
+                ':cat'   => $cat !== '' ? $cat : 'general',
+                ':prio'  => $prio,
+                ':st'    => 'open',
+                ':descr' => $desc !== '' ? $desc : null,
+            ]);
+            $msg = 'บันทึกใบแจ้งซ่อมเรียบร้อยแล้ว';
+        } elseif ($act === 'update_status') {
+            if (!$isStaff) { throw new RuntimeException('ไม่มีสิทธิ์อัปเดตสถานะใบแจ้งซ่อม'); }
+            $tid    = trim((string)($_POST['ticket_id'] ?? ''));
+            $status = (string)($_POST['status'] ?? '');
+            if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $tid)) {
+                throw new RuntimeException('รหัสใบแจ้งซ่อมไม่ถูกต้อง');
+            }
+            if (!in_array($status, ['open', 'in_progress', 'resolved', 'closed'], true)) {
+                throw new RuntimeException('สถานะไม่ถูกต้อง');
+            }
+            $pdo->prepare(
+                'UPDATE public.maintenance_requests
+                 SET status = :st,
+                     assigned_employee_id = COALESCE(assigned_employee_id, :aid),
+                     resolved_at = CASE WHEN :st IN (\'resolved\', \'closed\') THEN COALESCE(resolved_at, NOW()) ELSE NULL END,
+                     updated_at = NOW()
+                 WHERE id = :id AND organization_id = :oid'
+            )->execute([
+                ':st'  => $status,
+                ':aid' => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null,
+                ':id'  => $tid,
+                ':oid' => $orgId,
+            ]);
+            $msg = 'อัปเดตสถานะใบแจ้งซ่อมเรียบร้อยแล้ว';
+        }
+    } catch (Throwable $e) {
+        $err = $e->getMessage();
+    }
+}
+
+$stB = $pdo->prepare('SELECT id, name FROM public.branches WHERE organization_id = :oid ORDER BY name ASC');
+$stB->execute([':oid' => $orgId]);
+$branches = $stB->fetchAll(PDO::FETCH_ASSOC);
+
+$stT = $pdo->prepare(
+    'SELECT m.*, b.name AS branch_name, e.full_name AS reporter_name
+     FROM public.maintenance_requests m
+     LEFT JOIN public.branches b ON b.id = m.branch_id
+     LEFT JOIN public.employees e ON e.id = m.reporter_employee_id
+     WHERE m.organization_id = :oid
+     ORDER BY m.created_at DESC
+     LIMIT 100'
+);
+$stT->execute([':oid' => $orgId]);
+$tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
+?><!DOCTYPE html>
+<html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>แจ้งซ่อมบำรุง</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"></head>
+<body class="bg-light py-3"><div class="container"><?php include __DIR__ . '/../includes/admin_nav.php'; ?>
+<h4 class="fw-bold mb-3">แจ้งซ่อมบำรุง (Maintenance)</h4>
+<?php if ($msg !== ''): ?><div class="alert alert-success py-2"><?= e($msg) ?></div><?php endif; ?>
+<?php if ($err !== ''): ?><div class="alert alert-danger py-2"><?= e($err) ?></div><?php endif; ?>
+
+<div class="card border-0 shadow-sm p-3 mb-4">
+  <h6 class="fw-bold mb-2">เปิดใบแจ้งซ่อมใหม่</h6>
+  <form method="POST" class="row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="create_ticket">
+    <div class="col-md-3"><input type="text" name="title" class="form-control form-control-sm" placeholder="หัวข้อแจ้งซ่อม *" required></div>
+    <div class="col-md-2"><select name="branch_id" class="form-select form-select-sm"><option value="">-- สาขา --</option><?php foreach ($branches as $b): ?><option value="<?= e((string)$b['id']) ?>"><?= e((string)$b['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="col-md-2"><input type="text" name="category" class="form-control form-control-sm" placeholder="หมวด เช่น แอร์/ไฟฟ้า"></div>
+    <div class="col-md-2"><select name="priority" class="form-select form-select-sm"><option value="low">ต่ำ</option><option value="normal" selected>ปกติ</option><option value="high">สูง</option><option value="urgent">เร่งด่วน</option></select></div>
+    <div class="col-md-2"><input type="text" name="description" class="form-control form-control-sm" placeholder="รายละเอียด"></div>
+    <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">ส่ง</button></div>
+  </form>
+</div>
+
+<div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">รายการแจ้งซ่อม (<?= count($tickets) ?>)</div>
+<div class="card-body table-responsive"><table class="table table-sm align-middle mb-0">
+<thead><tr><th>หัวข้อ</th><th>สาขา</th><th>หมวด</th><th>ความเร่งด่วน</th><th>ผู้แจ้ง</th><th>สถานะ</th><?php if ($isStaff): ?><th>อัปเดต</th><?php endif; ?></tr></thead><tbody>
+<?php foreach ($tickets as $t):
+  $st = (string)$t['status'];
+  $badge = match ($st) {
+    'resolved', 'closed' => 'success',
+    'in_progress' => 'info',
+    default => 'warning',
+  };
+?>
+<tr>
+  <td class="fw-bold"><?= e((string)$t['title']) ?><br><small class="text-muted"><?= e((string)($t['description'] ?? '')) ?></small></td>
+  <td><?= e((string)($t['branch_name'] ?? '-')) ?></td>
+  <td><?= e((string)$t['category']) ?></td>
+  <td><?= e((string)$t['priority']) ?></td>
+  <td><?= e((string)($t['reporter_name'] ?? '-')) ?></td>
+  <td><span class="badge bg-<?= $badge ?>"><?= e($st) ?></span></td>
+  <?php if ($isStaff): ?>
+  <td><form method="POST" class="d-flex gap-1"><?= csrf_field() ?><input type="hidden" name="action" value="update_status"><input type="hidden" name="ticket_id" value="<?= e((string)$t['id']) ?>">
+    <select name="status" class="form-select form-select-sm" style="width:130px">
+      <?php foreach (['open', 'in_progress', 'resolved', 'closed'] as $opt): ?>
+        <option value="<?= $opt ?>" <?= $st === $opt ? 'selected' : '' ?>><?= $opt ?></option>
+      <?php endforeach; ?>
+    </select><button class="btn btn-sm btn-outline-primary">บันทึก</button></form></td>
+  <?php endif; ?>
+</tr>
+<?php endforeach; ?></tbody></table></div></div>
+</div></body></html>
