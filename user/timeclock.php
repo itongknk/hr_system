@@ -50,10 +50,13 @@ function calcDist(float $lat1, float $lon1, float $lat2, float $lon2): float {
     return 6371000.0 * (2 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a))));
 }
 
-$stLast = $pdo->prepare("SELECT log_type, logged_at FROM time_logs WHERE employee_id = :eid AND logged_at >= NOW() - INTERVAL '16 hours' ORDER BY logged_at DESC LIMIT 1");
+$cooldownSec = 60;
+$stLast = $pdo->prepare("SELECT log_type, logged_at FROM time_logs WHERE employee_id = :eid AND logged_at >= NOW() - INTERVAL '16 hours' ORDER BY logged_at DESC, created_at DESC LIMIT 1");
 $stLast->execute([':eid' => $empId]);
 $lastRow  = $stLast->fetch();
 $lastType = $lastRow ? (string)$lastRow['log_type'] : '';
+$lastTs   = ($lastRow && !empty($lastRow['logged_at'])) ? strtotime((string)$lastRow['logged_at']) : 0;
+$cooldownRemaining = ($lastTs > 0) ? max(0, $cooldownSec - (time() - $lastTs)) : 0;
 
 $typeLabels = ['check_in' => 'เข้างาน', 'break_start' => 'พักเบรก', 'break_end' => 'กลับจากเบรก', 'check_out' => 'ออกงาน'];
 
@@ -129,13 +132,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_type'])) {
             if (time() > $shiftStart) { $status = $isOutside ? 'outside_late' : 'late'; }
         }
 
+        $orgIdForLock = (string)$emp['organization_id'];
+    $pdo->beginTransaction();
+    try {
+        $lockStmt = $pdo->prepare("SELECT pg_advisory_xact_lock(hashtext(:k))");
+        $lockStmt->execute([':k' => $orgIdForLock . ':' . $empId]);
         $pdo->prepare("INSERT INTO time_logs (organization_id, employee_id, branch_id, log_type, logged_at, latitude, longitude, source, status, note) VALUES (:oid, :eid, :bid, :type, NOW(), :lat, :lng, 'line_web', :st, :nt)")
-            ->execute([':oid' => (string)$emp['organization_id'], ':eid' => $empId, ':bid' => $matchedBranchId, ':type' => $logType, ':lat' => $lat, ':lng' => $lng, ':st' => $status, ':nt' => $note !== '' ? $note : null]);
-
-        $_SESSION['tc_flash_ok'] = 'บันทึก "' . $typeLabels[$logType] . '" สำเร็จ (' . date('H:i:s') . ')';
-    } catch (Throwable $e) {
-        $_SESSION['tc_flash_err'] = $e->getMessage();
+            ->execute([':oid' => $orgIdForLock, ':eid' => $empId, ':bid' => $matchedBranchId, ':type' => $logType, ':lat' => $lat, ':lng' => $lng, ':st' => $status, ':nt' => $note !== '' ? $note : null]);
+        $pdo->commit();
+    } catch (PDOException $pe) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        $sqlState = (string)$pe->getCode();
+        $msgPe    = $pe->getMessage();
+        if ($sqlState === '23505' || strpos($msgPe, 'DUPLICATE_TIME_LOG_TYPE') !== false) {
+            throw new RuntimeException('รายการนี้ถูกบันทึกเป็นลำดับล่าสุดในเวรแล้ว กรุณาตรวจสอบสถานะเวร');
+        }
+        if ($sqlState === 'P0001' || strpos($msgPe, 'TIME_LOG_COOLDOWN') !== false) {
+            throw new RuntimeException('ระบบกำลังหน่วงเวลาป้องกันการกดซ้ำ กรุณารอสักครู่แล้วลองใหม่');
+        }
+        throw $pe;
     }
+    $_SESSION['tc_flash_ok'] = 'บันทึก "' . $typeLabels[$logType] . '" สำเร็จ (' . date('H:i:s') . ')';
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) { $pdo->rollBack(); }
+    $_SESSION['tc_flash_err'] = $e->getMessage();
+}
     header('Location: timeclock.php');
     exit;
 }
