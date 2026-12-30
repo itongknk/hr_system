@@ -23,6 +23,40 @@ if (!$isFullOrg) {
     }
 }
 
+function hrRecordExportAudit(PDO $pdo, string $orgId, ?string $actorId, string $reportType, array $meta): void {
+    try {
+        if ($orgId === '' || $reportType === '') {
+            return;
+        }
+        $chk = $pdo->prepare("SELECT to_regclass('public.report_export_logs')");
+        $chk->execute();
+        if (!$chk->fetchColumn()) {
+            return;
+        }
+        $reqId = null;
+        if ($actorId !== null && $actorId !== '') {
+            $emp = $pdo->prepare("SELECT id FROM employees WHERE organization_id = :org AND id = :id LIMIT 1");
+            $emp->execute([':org' => $orgId, ':id' => $actorId]);
+            $found = $emp->fetchColumn();
+            if ($found) {
+                $reqId = (string)$found;
+            }
+        }
+        $stmt = $pdo->prepare(
+            "INSERT INTO report_export_logs (organization_id, requested_by_id, report_type, filters_json)
+             VALUES (:org_id, :req_id, :report_type, :filters_json::jsonb)"
+        );
+        $stmt->execute([
+            ':org_id'       => $orgId,
+            ':req_id'       => $reqId,
+            ':report_type'  => $reportType,
+            ':filters_json' => json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+        ]);
+    } catch (Throwable $e) {
+        error_log('export_reports audit log skipped: ' . $e->getMessage());
+    }
+}
+
 $csvSafe = static function ($v): string {
     $s = (string)($v ?? '');
     if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
@@ -60,6 +94,13 @@ if (isset($_GET['download'])) {
     $branchParams = [];
     if (!$isFullOrg) {
         if (!$allowedBranchIds) {
+            hrRecordExportAudit($pdo, $orgId, isset($actor['id']) ? (string)$actor['id'] : null, 'attendance', [
+                'start_date' => $sd,
+                'end_date' => $ed,
+                'role_code' => $roleCode,
+                'branch_scoped' => !$isFullOrg,
+                'allowed_branch_count' => count($allowedBranchIds),
+            ]);
             fclose($out);
             exit;
         }
@@ -121,6 +162,13 @@ if (isset($_GET['download'])) {
             ]);
         }
     }
+    hrRecordExportAudit($pdo, $orgId, isset($actor['id']) ? (string)$actor['id'] : null, $reportType, [
+        'start_date' => $sd,
+        'end_date' => $ed,
+        'role_code' => $roleCode,
+        'branch_scoped' => !$isFullOrg,
+        'allowed_branch_count' => count($allowedBranchIds),
+    ]);
     fclose($out);
     exit;
 }
