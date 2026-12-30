@@ -618,10 +618,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'approve_hr' && $is_admin_or_hr) {
                 $sets = [];
                 if ($hasHr) {
-                    $sets[] = "`hr_status` = 'Approved'";
+                    $sets[] = "hr_status = 'Approved'";
                 }
                 if ($hasSt) {
-                    $sets[] = "`status` = 'Approved'";
+                    $sets[] = "status = 'Approved'";
                 }
                 if (!empty($sets)) {
                     $pdo->prepare("UPDATE leave_requests SET " . implode(', ', $sets) . " WHERE id = :id AND organization_id = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
@@ -629,10 +629,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'reject_leave' && ($is_manager || $is_admin_or_hr)) {
                 $sets = [];
                 if ($hasSt) {
-                    $sets[] = "`status` = 'Rejected'";
+                    $sets[] = "status = 'Rejected'";
                 }
                 if ($hasHr) {
-                    $sets[] = "`hr_status` = 'Rejected'";
+                    $sets[] = "hr_status = 'Rejected'";
                 }
                 if (!empty($sets)) {
                     $pdo->prepare("UPDATE leave_requests SET " . implode(', ', $sets) . " WHERE id = :id AND organization_id = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
