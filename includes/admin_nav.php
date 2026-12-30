@@ -66,4 +66,3 @@ if (($pdo ?? null) instanceof PDO && $navOrgId !== '' && function_exists('hrIsOr
         <a href="../user/leave_request.php" class="btn btn-outline-light btn-sm">📝 ยื่นใบลาออนไลน์</a>
     </div>
 </div>
-<script src="https://jsdelivr.net"></script>
