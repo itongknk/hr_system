@@ -52,52 +52,69 @@ function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array 
             }
         }
         if ($targetLineId !== '') {
-            $sent = false;
-            if (function_exists('hrSendLineFlex')) {
-                $prioVal = strtolower((string)($payload['priority'] ?? 'normal'));
-                $statusVal = strtolower((string)($payload['status'] ?? 'open'));
-                $accent = '#1E3A8A';
-                if ($prioVal === 'urgent' || $prioVal === 'critical' || $prioVal === 'high') {
-                    $accent = '#DC2626';
-                } elseif (in_array($statusVal, ['done', 'completed', 'resolved', 'closed'], true)) {
-                    $accent = '#198754';
-                } elseif ($statusVal === 'in_progress' || $statusVal === 'processing') {
-                    $accent = '#D97706';
-                }
-                $rows = [
-                    '?????????' => (string)($payload['ticket_code'] ?? '-'),
-                    '??????' => (string)($payload['title'] ?? '-'),
-                    '????????????' => (string)($payload['priority'] ?? 'normal'),
-                    '?????' => (string)($payload['status'] ?? '-'),
-                ];
-                if (!empty($payload['resolution_note'])) {
-                    $rows['????????'] = (string)$payload['resolution_note'];
-                }
-                $sent = (bool)hrSendLineFlex(
-                    $pdo,
-                    $orgId,
-                    $targetLineId,
-                    '?????????????',
-                    $accent,
-                    $event,
-                    $rows,
-                    null,
-                    null
-                );
-            }
-            if (!$sent && function_exists('hrSendLinePush')) {
-                hrSendLinePush($pdo, $orgId, $targetLineId, $text);
-            }
+            hrSendMaintenanceCard($pdo, $orgId, $targetLineId, $event, $payload, $text);
         } elseif (function_exists('hrSendOrgLineNotification')) {
             hrSendOrgLineNotification($pdo, $orgId, $text, 'maintenance');
         } elseif (function_exists('sendLineNotify')) {
             sendLineNotify($text);
         }
     } catch (Throwable $e) {
+        $requesterLineId = trim((string)($payload['requester_line_user_id'] ?? ''));
+        if ($requesterLineId !== '' && $requesterLineId !== $targetLineId) {
+            try {
+                hrSendMaintenanceCard($pdo, $orgId, $requesterLineId, '???????????????????????????????', $payload, $text);
+            } catch (Throwable $eReq) {
+                error_log('[maintenance][notify][requester] ' . $eReq->getMessage());
+            }
+        }
         error_log('[maintenance][notify] ' . $e->getMessage());
     }
 }
 
+function hrFetchReporterLineUserId(PDO $pdo, string $orgId, ?string $reporterEmployeeId): string {
+    $empId = trim((string)$reporterEmployeeId);
+    if ($orgId === '' || $empId === '') { return ''; }
+    try {
+        $st = $pdo->prepare(
+            'SELECT line_user_id FROM public.employees WHERE id = :eid AND organization_id = :oid LIMIT 1'
+        );
+        $st->execute([':eid' => $empId, ':oid' => $orgId]);
+        return trim((string)$st->fetchColumn());
+    } catch (Throwable $e) {
+        error_log('[maintenance][notify][requester_lookup] ' . $e->getMessage());
+        return '';
+    }
+}
+
+function hrSendMaintenanceCard(PDO $pdo, string $orgId, string $targetLineId, string $event, array $payload, string $fallbackText): void {
+    if ($targetLineId === '') { return; }
+    $sent = false;
+    if (function_exists('hrSendLineFlex')) {
+        $prioVal = strtolower((string)($payload['priority'] ?? 'normal'));
+        $statusVal = strtolower((string)($payload['status'] ?? 'open'));
+        $accent = '#1E3A8A';
+        if (in_array($prioVal, ['urgent', 'critical', 'high'], true)) {
+            $accent = '#DC2626';
+        } elseif (in_array($statusVal, ['done', 'completed', 'resolved', 'closed'], true)) {
+            $accent = '#198754';
+        } elseif (in_array($statusVal, ['in_progress', 'processing'], true)) {
+            $accent = '#D97706';
+        }
+        $rows = [
+            '?????????' => (string)($payload['ticket_code'] ?? '-'),
+            '??????' => (string)($payload['title'] ?? '-'),
+            '????????????' => (string)($payload['priority'] ?? 'normal'),
+            '?????' => (string)($payload['status'] ?? '-'),
+        ];
+        if (!empty($payload['resolution_note'])) {
+            $rows['????????'] = (string)$payload['resolution_note'];
+        }
+        $sent = (bool)hrSendLineFlex($pdo, $orgId, $targetLineId, '?????????????', $accent, $event, $rows, null, null);
+    }
+    if (!$sent && function_exists('hrSendLinePush')) {
+        hrSendLinePush($pdo, $orgId, $targetLineId, $fallbackText);
+    }
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
     $act = (string)($_POST['action'] ?? '');
@@ -153,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $aid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null;
-            $stFetch = $pdo->prepare('SELECT ticket_code, title, priority FROM public.maintenance_requests WHERE id = :id AND organization_id = :oid LIMIT 1');
+            $stFetch = $pdo->prepare('SELECT ticket_code, title, priority, reporter_employee_id FROM public.maintenance_requests WHERE id = :id AND organization_id = :oid LIMIT 1');
             $stFetch->execute([':id' => $tid, ':oid' => $orgId]);
             $curTicket = $stFetch->fetch(PDO::FETCH_ASSOC);
             if (!$curTicket) { throw new RuntimeException('ไม่พบใบแจ้งซ่อม'); }
@@ -174,12 +191,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':oid'  => $orgId,
             ]);
 
+            $reporterLineId = hrFetchReporterLineUserId($pdo, $orgId, $curTicket['reporter_employee_id'] ?? null);
             hrNotifyMaintenanceEvent($pdo, $orgId, 'อัปเดตสถานะใบแจ้งซ่อม', [
                 'ticket_code'     => (string)($curTicket['ticket_code'] ?? '-'),
                 'title'           => (string)($curTicket['title'] ?? '-'),
                 'priority'        => (string)($curTicket['priority'] ?? 'normal'),
                 'status'          => $status,
                 'resolution_note' => $note,
+            ,
+                'requester_line_user_id' => $reporterLineId,
             ]);
             $msg = 'อัปเดตสถานะใบแจ้งซ่อมเรียบร้อยแล้ว';
         }
