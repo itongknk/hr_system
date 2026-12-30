@@ -311,8 +311,8 @@ function buildReportDataset(
                        " . ($hasHrSt ? "lr.hr_status" : "'' AS hr_status") . ",
                        " . ($hasSt ? "lr.status" : "'' AS status") . ",
                        " . ($hasRsn ? "lr.reason" : "'' AS reason") . "
-                FROM `leave_requests` lr
-                LEFT JOIN `employees` e ON e.line_user_id = lr.line_user_id
+                FROM leave_requests lr
+                LEFT JOIN employees e ON e.line_user_id = lr.line_user_id
                 WHERE lr.start_date >= :s AND lr.end_date <= :e";
         $params = [':s' => $startDate, ':e' => $endDate];
         if ($effectiveBranch !== '') {
@@ -614,7 +614,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hasSt   = in_array('status', $lrCols, true);
 
             if ($action === 'approve_manager' && $is_manager && $hasMgr) {
-                $pdo->prepare("UPDATE `leave_requests` SET `manager_status` = 'Approved' WHERE `id` = :id AND `organization_id` = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
+                $pdo->prepare("UPDATE leave_requests SET manager_status = 'Approved' WHERE id = :id AND organization_id = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
             } elseif ($action === 'approve_hr' && $is_admin_or_hr) {
                 $sets = [];
                 if ($hasHr) {
@@ -624,7 +624,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sets[] = "`status` = 'Approved'";
                 }
                 if (!empty($sets)) {
-                    $pdo->prepare("UPDATE `leave_requests` SET " . implode(', ', $sets) . " WHERE `id` = :id AND `organization_id` = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
+                    $pdo->prepare("UPDATE leave_requests SET " . implode(', ', $sets) . " WHERE id = :id AND organization_id = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
                 }
             } elseif ($action === 'reject_leave' && ($is_manager || $is_admin_or_hr)) {
                 $sets = [];
@@ -635,7 +635,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $sets[] = "`hr_status` = 'Rejected'";
                 }
                 if (!empty($sets)) {
-                    $pdo->prepare("UPDATE `leave_requests` SET " . implode(', ', $sets) . " WHERE `id` = :id AND `organization_id` = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
+                    $pdo->prepare("UPDATE leave_requests SET " . implode(', ', $sets) . " WHERE id = :id AND organization_id = :oid")->execute([':id' => $leaveId, ':oid' => $orgId]);
                 }
             }
             header('Location: index.php?tab=leave-panel&msg=leave_updated');
@@ -691,7 +691,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $insVals[] = "'Pending'";
             }
 
-            $pdo->prepare("INSERT INTO `leave_requests` (" . implode(', ', $insCols) . ") VALUES (" . implode(', ', $insVals) . ")")
+            $pdo->prepare("INSERT INTO leave_requests (" . implode(', ', $insCols) . ") VALUES (" . implode(', ', $insVals) . ")")
                 ->execute($insParams);
             header('Location: index.php?tab=mgr-leave-panel&msg=leave_created_by_manager');
             exit;
@@ -1258,8 +1258,8 @@ if (dbTableExists($pdo, 'leave_requests')) {
         "SELECT lr.*,
                 {$nameExpr} AS full_name,
                 {$branchExpr} AS owner_branch
-         FROM `leave_requests` lr
-         LEFT JOIN `employees` e ON e.line_user_id = lr.line_user_id
+         FROM leave_requests lr
+         LEFT JOIN employees e ON e.line_user_id = lr.line_user_id
          {$whereSql}
          ORDER BY lr.id DESC",
         $filterParams
