@@ -42,6 +42,15 @@ function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array 
                 $targetLineId = trim($envTarget);
             }
         }
+        if ($targetLineId === '' && $orgId !== '') {
+            try {
+                $stOwner = $pdo->prepare('SELECT owner_line_user_id FROM public.organizations WHERE id = :oid LIMIT 1');
+                $stOwner->execute([':oid' => $orgId]);
+                $targetLineId = trim((string)$stOwner->fetchColumn());
+            } catch (Throwable $eOrg) {
+                error_log('[maintenance][notify][org] ' . $eOrg->getMessage());
+            }
+        }
         if ($targetLineId !== '' && function_exists('hrSendLinePush')) {
             hrSendLinePush($pdo, $orgId, $targetLineId, $text);
         } elseif (function_exists('hrSendOrgLineNotification')) {
