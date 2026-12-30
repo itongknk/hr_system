@@ -222,3 +222,30 @@ function hrRequireEmployeeImportAccess(PDO $pdo, array $actor, string $targetOrg
         exit;
     }
 }
+function hrIsOrgModuleEnabled(PDO $pdo, string $organizationId, string $moduleCode): bool
+{
+    $stmt = $pdo->prepare(
+        'SELECT is_enabled
+         FROM public.organization_modules
+         WHERE organization_id = :org_id
+           AND module_code = :module_code
+         LIMIT 1'
+    );
+    $stmt->execute([
+        ':org_id' => $organizationId,
+        ':module_code' => $moduleCode,
+    ]);
+    $val = $stmt->fetchColumn();
+
+    return $val === true || $val === 't' || $val === 1 || $val === '1';
+}
+
+function hrRequireOrgModule(PDO $pdo, string $organizationId, string $moduleCode): void
+{
+    if (hrIsOrgModuleEnabled($pdo, $organizationId, $moduleCode)) {
+        return;
+    }
+
+    http_response_code(403);
+    exit('Module is not enabled for this organization.');
+}

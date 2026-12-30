@@ -69,6 +69,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $msg = "อนุมัติเปิดองค์กร {$req['org_name']} เรียบร้อยแล้ว";
             }
+
+        } elseif ($act === 'toggle_module') {
+            $oid = trim((string)($_POST['org_id'] ?? ''));
+            $mod = trim((string)($_POST['module_code'] ?? ''));
+            $allowedModules = ['maintenance', 'shift_swap'];
+            if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $oid)) {
+                throw new RuntimeException('รหัสองค์กรไม่ถูกต้อง');
+            }
+            if (!in_array($mod, $allowedModules, true)) {
+                throw new RuntimeException('รหัสโมดูลไม่อยู่ในรายการที่อนุญาต');
+            }
+            $pdo->beginTransaction();
+            $stOrg = $pdo->prepare('SELECT id, name FROM public.organizations WHERE id = :id LIMIT 1');
+            $stOrg->execute([':id' => $oid]);
+            $orgRow = $stOrg->fetch(PDO::FETCH_ASSOC);
+            if (!$orgRow) { throw new RuntimeException('ไม่พบองค์กรเป้าหมาย'); }
+
+            $stOld = $pdo->prepare('SELECT is_enabled FROM public.organization_modules WHERE organization_id = :oid AND module_code = :mod LIMIT 1');
+            $stOld->execute([':oid' => $oid, ':mod' => $mod]);
+            $oldVal = $stOld->fetchColumn();
+            $oldEnabled = ($oldVal === true || $oldVal === 't' || $oldVal === 1 || $oldVal === '1');
+            $newEnabled = !$oldEnabled;
+
+            $actorId = (string)($actor['id'] ?? '');
+            $actorUuid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null;
+            $enabledBy = null;
+            if ($actorUuid !== null) {
+                $stEmp = $pdo->prepare('SELECT id FROM public.employees WHERE id = :eid LIMIT 1');
+                $stEmp->execute([':eid' => $actorUuid]);
+                if ($stEmp->fetchColumn()) { $enabledBy = $actorUuid; }
+            }
+
+            $pdo->prepare(
+                'INSERT INTO public.organization_modules (organization_id, module_code, is_enabled, enabled_by, enabled_at, updated_at)
+                 VALUES (:oid, :mod, :en, :by, CASE WHEN :en THEN NOW() ELSE NULL END, NOW())
+                 ON CONFLICT (organization_id, module_code)
+                 DO UPDATE SET
+                   is_enabled = EXCLUDED.is_enabled,
+                   enabled_by = EXCLUDED.enabled_by,
+                   enabled_at = CASE WHEN EXCLUDED.is_enabled THEN COALESCE(public.organization_modules.enabled_at, NOW()) ELSE NULL END,
+                   updated_at = NOW()'
+            )->execute([
+                ':oid' => $oid, ':mod' => $mod,
+                ':en'  => $newEnabled ? 't' : 'f', ':by' => $enabledBy,
+            ]);
+
+            $ipRaw = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+            $ipValid = filter_var($ipRaw, FILTER_VALIDATE_IP) ? $ipRaw : null;
+            $pdo->prepare(
+                'INSERT INTO public.audit_logs (organization_id, actor_employee_id, action, entity_type, entity_id, old_values, new_values, ip_address)
+                 VALUES (:oid, :actor, :act, :etype, :eid, CAST(:oldv AS jsonb), CAST(:newv AS jsonb), CAST(:ip AS inet))'
+            )->execute([
+                ':oid' => $oid, ':actor' => $enabledBy, ':act' => 'toggle_module',
+                ':etype' => 'organization_modules', ':eid' => $oid,
+                ':oldv' => json_encode(['module_code' => $mod, 'is_enabled' => $oldEnabled], JSON_UNESCAPED_UNICODE),
+                ':newv' => json_encode(['module_code' => $mod, 'is_enabled' => $newEnabled], JSON_UNESCAPED_UNICODE),
+                ':ip' => $ipValid,
+            ]);
+            $pdo->commit();
+            $msg = "อัปเดตโมดูล {$mod} ของ {$orgRow['name']} เป็น " . ($newEnabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน') . ' แล้ว';
         }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) { $pdo->rollBack(); }
@@ -113,7 +173,15 @@ $orgs = $pdo->query("SELECT o.*, (SELECT COUNT(*) FROM employees e WHERE e.organ
 <?php endforeach; ?></tbody></table></div></div>
 <?php endif; ?>
 
-<div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">รายการองค์กรทั้งหมดในระบบ (<?= count($orgs) ?> แห่ง)</div>
+<div class="card border-0 shadow-sm"><?php
+$orgModules = [];
+$stMod = $pdo->query("SELECT organization_id, module_code, is_enabled FROM public.organization_modules WHERE module_code IN ('maintenance', 'shift_swap')");
+foreach ($stMod->fetchAll(PDO::FETCH_ASSOC) as $mRow) {
+    $v = $mRow['is_enabled'];
+    $orgModules[(string)$mRow['organization_id']][(string)$mRow['module_code']] = ($v === true || $v === 't' || $v === 1 || $v === '1');
+}
+?>
+<div class="card-header bg-white fw-bold">รายการองค์กรทั้งหมดในระบบ (<?= count($orgs) ?> แห่ง)</div>
 <div class="card-body table-responsive"><table class="table table-sm align-middle mb-0">
 <thead><tr><th>รหัส</th><th>ชื่อองค์กร</th><th>พนักงาน</th><th>วันหมดอายุแพ็กเกจ</th><th>สถานะ</th><th>ต่ออายุ / ควบคุม</th></tr></thead><tbody>
 <?php foreach ($orgs as $o):
@@ -130,7 +198,10 @@ $orgs = $pdo->query("SELECT o.*, (SELECT COUNT(*) FROM employees e WHERE e.organ
         <form method="POST"><?= csrf_field() ?><input type="hidden" name="action" value="extend_org"><input type="hidden" name="org_id" value="<?= e($o['id']) ?>"><input type="hidden" name="add_days" value="30"><button class="btn btn-outline-primary btn-sm">+30 วัน</button></form>
         <form method="POST"><?= csrf_field() ?><input type="hidden" name="action" value="extend_org"><input type="hidden" name="org_id" value="<?= e($o['id']) ?>"><input type="hidden" name="add_days" value="365"><button class="btn btn-outline-success btn-sm">+1 ปี</button></form>
         <form method="POST"><?= csrf_field() ?><input type="hidden" name="action" value="toggle_org"><input type="hidden" name="org_id" value="<?= e($o['id']) ?>"><button class="btn btn-outline-dark btn-sm"><?= $o['is_active'] ? 'ระงับ' : 'เปิดใช้' ?></button></form>
-        <a href="dashboard.php?switch_org=<?= e($o['id']) ?>" class="btn btn-secondary btn-sm">เข้าดู</a>
+        <a href="dashboard.php?switch_org=<?= e($o['id']) ?>" class="btn btn-secondary btn-sm"></a>
+        <?php foreach (['shift_swap' => 'สลับกะ', 'maintenance' => 'แจ้งซ่อม'] as $mCode => $mLabel): $mOn = !empty($orgModules[(string)$o['id']][$mCode]); ?>
+            <form method="POST" class="d-inline"><?= csrf_field() ?><input type="hidden" name="action" value="toggle_module"><input type="hidden" name="org_id" value="<?= e($o['id']) ?>"><input type="hidden" name="module_code" value="<?= $mCode ?>"><button class="btn btn-sm <?= $mOn ? 'btn-success' : 'btn-outline-secondary' ?>"><?= $mLabel ?>: <?= $mOn ? 'ON' : 'OFF' ?></button></form>
+        <?php endforeach; ?>
     </td>
 </tr>
 <?php endforeach; ?></tbody></table></div></div>

@@ -53,6 +53,28 @@ if (!in_array($role, $allowedRoles, true)) {
             $pdo->prepare("INSERT INTO company_holidays (organization_id, holiday_date, name, is_active) VALUES (:oid, :dt, :n, true)")
                 ->execute([':oid'=>$orgId, ':dt'=>$_POST['holiday_date'], ':n'=>trim((string)$_POST['name'])]);
             $msg = 'เพิ่มวันหยุดประจำปีเรียบร้อยแล้ว';
+
+        } elseif ($act === 'save_org_settings') {
+            $allowSwap = !empty($_POST['allow_shift_swap']) ? 't' : 'f';
+            $reqMgr = !empty($_POST['shift_swap_requires_manager']) ? 't' : 'f';
+            $minHours = max(0, (int)($_POST['shift_swap_min_hours'] ?? 12));
+            $cooldown = max(0, (int)($_POST['timeclock_cooldown_seconds'] ?? 60));
+            $pdo->prepare(
+                'INSERT INTO public.organization_settings (
+                    organization_id, allow_shift_swap, shift_swap_requires_manager, shift_swap_min_hours, timeclock_cooldown_seconds, updated_at
+                 ) VALUES (:oid, :allow_swap, :req_mgr, :min_hours, :cooldown, NOW())
+                 ON CONFLICT (organization_id)
+                 DO UPDATE SET
+                    allow_shift_swap = EXCLUDED.allow_shift_swap,
+                    shift_swap_requires_manager = EXCLUDED.shift_swap_requires_manager,
+                    shift_swap_min_hours = EXCLUDED.shift_swap_min_hours,
+                    timeclock_cooldown_seconds = EXCLUDED.timeclock_cooldown_seconds,
+                    updated_at = NOW()'
+            )->execute([
+                ':oid' => $orgId, ':allow_swap' => $allowSwap,
+                ':req_mgr' => $reqMgr, ':min_hours' => $minHours, ':cooldown' => $cooldown,
+            ]);
+            $msg = 'บันทึกนโยบายการสลับกะและระยะห่างการลงเวลาเรียบร้อยแล้ว';
         }
     } catch (Throwable $e) { $err = $e->getMessage(); }
 }
