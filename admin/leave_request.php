@@ -178,7 +178,7 @@ try {
                             <td><?= htmlspecialchars((string)$l['start_date'], ENT_QUOTES, 'UTF-8') ?> ถึง <?= htmlspecialchars((string)$l['end_date'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars((string)($l['manager_status'] ?? 'Pending'), ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars((string)($l['hr_status'] ?? 'Pending'), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><span class="badge bg-secondary"><?= htmlspecialchars((string)($l['status'] ?? 'Pending'), ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td><?php $badgeStatus = (string)($l['hr_status'] ?? $l['manager_status'] ?? $l['status'] ?? 'pending'); ?><span class="badge <?= htmlspecialchars(getStatusBadgeClass($badgeStatus), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($badgeStatus, ENT_QUOTES, 'UTF-8') ?></span></td>
                         </tr>
                     <?php endforeach; endif; ?>
                 </tbody>
