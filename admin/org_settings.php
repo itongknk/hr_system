@@ -21,9 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role = (string)($_POST['role_code'] ?? 'employee');
             $actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? '');
 $allowedRoles = match ($actorRole) {
-    'super_admin' => ['employee', 'manager', 'branch_manager', 'hr', 'executive', 'org_admin'],
-    'org_admin'   => ['employee', 'manager', 'branch_manager', 'hr', 'executive'],
-    'hr'          => ['employee', 'manager', 'branch_manager'],
+    'super_admin' => ['employee', 'manager', 'branch_manager', 'technician', 'hr', 'executive', 'org_admin'],
+    'org_admin'   => ['employee', 'manager', 'branch_manager', 'technician', 'hr', 'executive'],
+    'hr'          => ['employee', 'manager', 'branch_manager', 'technician'],
     default       => [],
 };
 if (!in_array($role, $allowedRoles, true)) {
@@ -113,7 +113,7 @@ $stH = $pdo->prepare("SELECT * FROM company_holidays WHERE organization_id=:oid 
 <td><select name="branch_id" class="form-select form-select-sm"><?php foreach ($branches as $b): ?><option value="<?= e($b['id']) ?>"><?= e($b['name']) ?></option><?php endforeach; ?></select></td>
 <td><select name="dept_id" class="form-select form-select-sm"><option value="">- ไม่ระบุ -</option><?php foreach ($depts as $d): ?><option value="<?= e($d['id']) ?>"><?= e($d['name']) ?></option><?php endforeach; ?></select></td>
 <td><select name="shift_id" class="form-select form-select-sm"><option value="">- กะปกติ -</option><?php foreach ($shifts as $s): ?><option value="<?= e($s['id']) ?>"><?= e($s['name']) ?></option><?php endforeach; ?></select></td>
-<td><select name="role_code" class="form-select form-select-sm"><option value="employee">Employee</option><option value="manager">Manager</option><option value="branch_manager">Branch Mgr</option><option value="hr">HR</option><option value="executive">Executive</option><option value="org_admin">Org Admin</option></select></td>
+<td><select name="role_code" class="form-select form-select-sm"><option value="employee">Employee</option><option value="technician">Technician</option><option value="manager">Manager</option><option value="branch_manager">Branch Mgr</option><option value="hr">HR</option><option value="executive">Executive</option><option value="org_admin">Org Admin</option></select></td>
 <td><button class="btn btn-success btn-sm">อนุมัติ</button></td>
 </form></tr>
 <?php endforeach; endif; ?>

@@ -22,6 +22,9 @@ function hrNormalizeRole(string $role): string
         'supervisor'     => 'manager',
         'employee'       => 'employee',
         'staff'          => 'employee',
+        'technician'     => 'technician',
+        'tech'           => 'technician',
+        'maintenance_tech' => 'technician',
     ];
     return $map[$key] ?? 'employee';
 }

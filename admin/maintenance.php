@@ -7,16 +7,16 @@ if (is_file(__DIR__ . '/../includes/line_notifier.php')) {
     require_once __DIR__ . '/../includes/line_notifier.php';
 }
 
-$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager', 'employee']);
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager', 'technician', 'employee']);
 $orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
 if ($orgId === '') { exit('Organization not found'); }
 
 hrRequireOrgModule($pdo, $orgId, 'maintenance');
 
 $actorId   = (string)($actor['id'] ?? '');
-$actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? 'employee');
+$actorRole = hrNormalizeRole((string)($actor["role"] ?? $actor["role_code"] ?? "employee"));
 $isExecutive = ($actorRole === 'executive');
-$canUpdateTicket = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'manager', 'branch_manager'], true);
+$canUpdateTicket = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'manager', 'branch_manager', 'technician'], true);
 $isStaff = $canUpdateTicket || $isExecutive;
 
 $msg = '';
