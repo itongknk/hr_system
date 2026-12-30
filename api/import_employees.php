@@ -6,25 +6,27 @@ require_once __DIR__ . '/../includes/user_common.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-$pdo = null;
-if (function_exists('hrDb')) {
-    $pdo = hrDb();
-} elseif (function_exists('getDB')) {
-    $pdo = getDB();
-} elseif (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
-    $pdo = $GLOBALS['pdo'];
-} elseif (isset($GLOBALS['dbConn']) && $GLOBALS['dbConn'] instanceof PDO) {
-    $pdo = $GLOBALS['dbConn'];
+global $pdo;
+if (!$pdo instanceof PDO) {
+    if (function_exists('hrDb')) {
+        $pdo = hrDb();
+    } elseif (function_exists('getDB')) {
+        $pdo = getDB();
+    } elseif (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+        $pdo = $GLOBALS['pdo'];
+    } elseif (isset($GLOBALS['dbConn']) && $GLOBALS['dbConn'] instanceof PDO) {
+        $pdo = $GLOBALS['dbConn'];
+    }
 }
 if (!$pdo instanceof PDO) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้'], JSON_UNESCAPED_UNICODE);
     exit;
 } // ???????????????? DB ????????? includes/config.php ??????????
 $actor = hrUserResolveActor($pdo);
 if (!is_array($actor)) {
     http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'กรุณาเข้าสู่ระบบก่อนใช้งาน'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -37,7 +39,7 @@ hrRequireEmployeeImportAccess($pdo, $actor, $targetOrgId);
 
 if (!isset($_FILES['file']) || ($_FILES['file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'กรุณาอัปโหลดไฟล์ CSV'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -49,7 +51,7 @@ $mode   = in_array(($_POST['mode'] ?? 'insert_skip'), ['insert_only', 'insert_sk
 $fh = fopen((string)$_FILES['file']['tmp_name'], 'rb');
 if ($fh === false) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเปิดไฟล์ CSV ได้'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -57,7 +59,7 @@ $header = fgetcsv($fh);
 if (!is_array($header) || $header === []) {
     fclose($fh);
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเปิดไฟล์ CSV ได้'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$header[0]) ?? (string)$header[0];
@@ -213,5 +215,5 @@ try {
     }
     error_log('import_employees error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'เกิดข้อผิดพลาดในการประมวลผล'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้'], JSON_UNESCAPED_UNICODE);
 }

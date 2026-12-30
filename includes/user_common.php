@@ -36,6 +36,11 @@ function hrUserTableExists(PDO $pdo, string $tableName): bool
             $stmt->execute([':t' => $tableName]);
             return (bool)$stmt->fetchColumn();
         }
+        if ($driver === 'pgsql') {
+            $stmt = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = :t LIMIT 1");
+            $stmt->execute([':t' => $tableName]);
+            return (bool)$stmt->fetchColumn();
+        }
         $stmt = $pdo->prepare('SHOW TABLES LIKE :t');
         $stmt->execute([':t' => $tableName]);
         return (bool)$stmt->fetchColumn();
@@ -59,8 +64,17 @@ function hrUserGetColumns(PDO $pdo, string $tableName): array
                     $cols[] = (string)$row['name'];
                 }
             }
+        } elseif ($driver === 'pgsql') {
+            $stmt = $pdo->prepare("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = :t ORDER BY ordinal_position");
+            $stmt->execute([':t' => $tableName]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                if (!empty($row['column_name'])) {
+                    $cols[] = (string)$row['column_name'];
+                }
+            }
         } else {
-            $stmt = $pdo->query('SHOW COLUMNS FROM `' . str_replace('`', '', $tableName) . '`');
+            $safeTable = preg_replace('/[^A-Za-z0-9_]/', '', $tableName);
+            $stmt = $pdo->query("SHOW COLUMNS FROM `{$safeTable}`");
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 if (!empty($row['Field'])) {
                     $cols[] = (string)$row['Field'];
@@ -148,7 +162,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
             }
         }
         if ($cCode !== '' && in_array('employee_code', $empCols, true)) {
-            $stmt = $pdo->prepare('SELECT * FROM `employees` WHERE TRIM(`employee_code`) = :code LIMIT 1');
+            $stmt = $pdo->prepare('SELECT * FROM employees WHERE TRIM(employee_code) = :code LIMIT 1');
             $stmt->execute([':code' => $cCode]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($row)) {
@@ -193,7 +207,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
         }
     }
     if ($sessCode !== '' && in_array('employee_code', $empCols, true)) {
-        $stmt = $pdo->prepare('SELECT * FROM `employees` WHERE TRIM(`employee_code`) = :code LIMIT 1');
+        $stmt = $pdo->prepare('SELECT * FROM employees WHERE TRIM(employee_code) = :code LIMIT 1');
         $stmt->execute([':code' => $sessCode]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
@@ -208,10 +222,11 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
     // กรณีล็อกอินฝั่งแอดมินแล้ว (role = admin/hr/manager ใน Session) แต่ยังไม่มี line_user_id ใน Session
     $sessRoleNorm = hrUserNormalizeRole((string)($_SESSION['role'] ?? $_SESSION['user_role'] ?? ''));
     if (in_array($sessRoleNorm, ['admin', 'hr', 'manager'], true)) {
-        $orderCol = in_array('role', $empCols, true)
-            ? "CASE WHEN `role` = '{$sessRoleNorm}' THEN 0 WHEN `role` = 'admin' THEN 1 ELSE 2 END, `id` ASC"
-            : "`id` ASC";
-        $sqlFallback = "SELECT * FROM `employees`" . ($hasStatus ? " WHERE (`status` = 'Approved' OR `status` IS NULL OR `status` = '')" : "") . " ORDER BY {$orderCol} LIMIT 1";
+        $roleCol = in_array('role', $empCols, true) ? 'role' : (in_array('role_code', $empCols, true) ? 'role_code' : '');
+        $orderCol = $roleCol !== ''
+            ? "CASE WHEN {$roleCol} = '{$sessRoleNorm}' THEN 0 WHEN {$roleCol} = 'admin' THEN 1 ELSE 2 END, id ASC"
+            : "id ASC";
+        $sqlFallback = "SELECT * FROM employees" . ($hasStatus ? " WHERE (status = 'Approved' OR status IS NULL OR status = '')" : "") . " ORDER BY {$orderCol} LIMIT 1";
         $row = $pdo->query($sqlFallback)->fetch(PDO::FETCH_ASSOC);
         if (is_array($row)) {
             if ($hasLineId && !empty($row['line_user_id'])) {
