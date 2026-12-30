@@ -52,6 +52,7 @@ if (($pdo ?? null) instanceof PDO && $navOrgId !== '' && function_exists('hrIsOr
             <li class="nav-item mt-2 pt-2 border-top border-secondary">
                 <a class="nav-link text-warning <?= $curPage==='manage_organizations.php'?'active':'' ?>" href="manage_organizations.php">🏢 จัดการองค์กร (Super Admin)</a>
             </li>
+            <li class="nav-item"><a class="nav-link <?= $curPage==='approve_onboarding.php'?'active':'' ?>" href="approve_onboarding.php">? ?????????????????</a></li>
         <?php endif; ?>
         <?php if ($navShowShiftSwap): ?>
             <li class="nav-item"><a class="nav-link <?= $curPage==='shift_swap.php'?'active':'' ?>" href="shift_swap.php">🔄 คำขอสลับกะ</a></li>

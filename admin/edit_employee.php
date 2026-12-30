@@ -33,9 +33,7 @@ function normalizeEmpRole(string $role): string {
         'staff'          => 'manager',
         'employee'       => 'employee',
         'technician'     => 'technician',
-        'tech'           => 'technician',
-        'maintenance_tech' => 'technician',
-    ];
+        ];
     return $map[$r] ?? 'employee';
 }
 
@@ -449,8 +447,7 @@ $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                     <select name="role" class="form-select">
                         <?php foreach (['employee' => 'Employee',
         'technician'     => 'technician',
-        'tech'           => 'technician',
-        'maintenance_tech' => 'technician', 'manager' => 'Branch Manager / Supervisor', 'hr' => 'Company / HR Admin', 'admin' => 'Super Admin'] as $rk => $rl): ?>
+        'manager' => 'Branch Manager / Supervisor', 'hr' => 'Company / HR Admin', 'admin' => 'Super Admin'] as $rk => $rl): ?>
                             <option value="<?= $h($rk) ?>" <?= (normalizeEmpRole((string)($employee['role'] ?? 'employee')) === $rk) ? 'selected' : '' ?>><?= $h($rl) ?></option>
                         <?php endforeach; ?>
                     </select>
