@@ -3,6 +3,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/rbac_guard.php';
+if (is_file(__DIR__ . '/../includes/line_notifier.php')) {
+    require_once __DIR__ . '/../includes/line_notifier.php';
+}
 
 $actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager', 'employee']);
 $orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
@@ -30,7 +33,16 @@ function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array 
         if (!empty($payload['resolution_note'])) {
             $text .= "\nหมายเหตุ: " . (string)$payload['resolution_note'];
         }
-        if (function_exists('hrSendOrgLineNotification')) {
+        $targetLineId = trim((string)($payload['target_line_id'] ?? ''));
+        if ($targetLineId === '') {
+            $envTarget = getenv('LINE_MAINTENANCE_TARGET_ID');
+            if (is_string($envTarget)) {
+                $targetLineId = trim($envTarget);
+            }
+        }
+        if ($targetLineId !== '' && function_exists('hrSendLinePush')) {
+            hrSendLinePush($pdo, $orgId, $targetLineId, $text);
+        } elseif (function_exists('hrSendOrgLineNotification')) {
             hrSendOrgLineNotification($pdo, $orgId, $text, 'maintenance');
         } elseif (function_exists('sendLineNotify')) {
             sendLineNotify($text);
