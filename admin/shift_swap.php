@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!in_array((string)$row['status'], ['pending_peer', 'pending_manager'], true)) {
                     throw new RuntimeException('สถานะปัจจุบันไม่สามารถยกเลิกได้');
                 }
-                $pdo->prepare("UPDATE public.shift_swap_requests SET status='cancelled', updated_at=NOW() WHERE id=:id")
+                $pdo->prepare("UPDATE public.shift_swap_requests SET status='cancelled' WHERE id=:id")
                     ->execute([':id' => $reqId]);
                 $msg = 'ยกเลิกคำขอสลับกะแล้ว';
             } elseif ($act === 'peer_accept' || $act === 'peer_reject') {
@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('คำขอไม่อยู่ในขั้นรอคู่สลับ');
                 }
                 if ($act === 'peer_reject') {
-                    $pdo->prepare("UPDATE public.shift_swap_requests SET status='rejected', peer_responded_at=NOW(), updated_at=NOW() WHERE id=:id")
+                    $pdo->prepare("UPDATE public.shift_swap_requests SET status='rejected', peer_responded_at=NOW() WHERE id=:id")
                         ->execute([':id' => $reqId]);
                     $msg = 'ปฏิเสธคำขอสลับกะเรียบร้อยแล้ว';
                 } else {
@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($nextStatus === 'approved') {
                         hrApplyShiftSwap($pdo, $orgId, $row, $actorId);
                     }
-                    $pdo->prepare("UPDATE public.shift_swap_requests SET status=:st, peer_responded_at=NOW(), updated_at=NOW() WHERE id=:id")
+                    $pdo->prepare("UPDATE public.shift_swap_requests SET status=:st, peer_responded_at=NOW() WHERE id=:id")
                         ->execute([':st' => $nextStatus, ':id' => $reqId]);
                     $msg = $nextStatus === 'approved' ? 'ยืนยันและสลับกะเรียบร้อยแล้ว' : 'คู่สลับตอบรับแล้ว ส่งต่อหัวหน้าอนุมัติ';
                 }
@@ -120,12 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException('คำขอไม่อยู่ในขั้นรอหัวหน้าอนุมัติ');
                 }
                 if ($act === 'manager_reject') {
-                    $pdo->prepare("UPDATE public.shift_swap_requests SET status='rejected', manager_approved_by=:by, manager_responded_at=NOW(), updated_at=NOW() WHERE id=:id")
+                    $pdo->prepare("UPDATE public.shift_swap_requests SET status='rejected', manager_approved_by=:by, manager_responded_at=NOW() WHERE id=:id")
                         ->execute([':by' => $actorId !== '' ? $actorId : null, ':id' => $reqId]);
                     $msg = 'หัวหน้าปฏิเสธคำขอสลับกะแล้ว';
                 } else {
                     hrApplyShiftSwap($pdo, $orgId, $row, $actorId);
-                    $pdo->prepare("UPDATE public.shift_swap_requests SET status='approved', manager_approved_by=:by, manager_responded_at=NOW(), updated_at=NOW() WHERE id=:id")
+                    $pdo->prepare("UPDATE public.shift_swap_requests SET status='approved', manager_approved_by=:by, manager_responded_at=NOW() WHERE id=:id")
                         ->execute([':by' => $actorId !== '' ? $actorId : null, ':id' => $reqId]);
                     $msg = 'อนุมัติและสลับตารางกะเรียบร้อยแล้ว';
                 }
