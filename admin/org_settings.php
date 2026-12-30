@@ -88,7 +88,7 @@ $stH = $pdo->prepare("SELECT * FROM company_holidays WHERE organization_id=:oid 
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ตั้งค่าองค์กร (7 Roles)</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com" />
+
 </head>
 <body class="bg-light py-3"><div class="container"><?php include __DIR__ . "/../includes/admin_nav.php"; ?>
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -157,7 +157,7 @@ $stH = $pdo->prepare("SELECT * FROM company_holidays WHERE organization_id=:oid 
 <div class="col-3"><button class="btn btn-outline-danger btn-sm w-100">เพิ่ม</button></div></form>
 <div class="small text-muted"><?php foreach ($holidays as $h): ?><span class="badge bg-light text-dark border me-1 mb-1"><?= e($h['holiday_date']) ?> <?= e($h['name']) ?></span><?php endforeach; ?></div>
 </div></div></div></div>
-<script src="https://https://unpkg.com"></script>
+
 <script>
 const initLat = 15.7926, initLng = 104.1453;
 const map = L.map('branchMap').setView([initLat, initLng], 15);
