@@ -34,6 +34,40 @@ $requestedOrg = trim((string)($_POST['organization_id'] ?? ''));
 $targetOrgId  = ((string)($actor['role_code'] ?? '') === 'super_admin' && $requestedOrg !== '')
     ? $requestedOrg
     : trim((string)($actor['organization_id'] ?? ''));
+/* ORG_QUOTA_GUARD_V1 */
+if ($targetOrgId !== '') {
+    $stOrgGuard = $pdo->prepare(
+        'SELECT id, status, is_active, plan_code, max_employees, trial_ends_at, expires_at, subscription_expires_at
+         FROM organizations WHERE id = :oid LIMIT 1'
+    );
+    $stOrgGuard->execute([':oid' => $targetOrgId]);
+    $orgGuard = $stOrgGuard->fetch(PDO::FETCH_ASSOC);
+    if (!$orgGuard) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'ไม่พบองค์กร'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $orgStatus = strtolower((string)($orgGuard['status'] ?? ''));
+    $trialExpired = ($orgStatus === 'trial' && !empty($orgGuard['trial_ends_at']) && strtotime((string)$orgGuard['trial_ends_at']) < time());
+    $actorRole = strtolower((string)($actor['role_code'] ?? ''));
+    if ($actorRole !== 'super_admin') {
+        if ($orgStatus === 'suspended' || !(bool)($orgGuard['is_active'] ?? true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'องค์กรถูกระงับการใช้งาน'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if ($orgStatus === 'expired' || $trialExpired) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'ระยะเวลาทดลองใช้งานสิ้นสุดแล้ว (โหมดอ่านอย่างเดียว)'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+    $maxEmployees = (int)($orgGuard['max_employees'] ?? 25);
+    $stEmpCnt = $pdo->prepare('SELECT COUNT(*) FROM employees WHERE organization_id = :oid');
+    $stEmpCnt->execute([':oid' => $targetOrgId]);
+    $currentEmployees = (int)$stEmpCnt->fetchColumn();
+    $remainingQuota = max(0, $maxEmployees - $currentEmployees);
+}
 
 hrRequireEmployeeImportAccess($pdo, $actor, $targetOrgId);
 
@@ -150,6 +184,23 @@ if ($dryRun || $hasCrossConflict || $mode === 'insert_only' && count($report['du
     exit;
 }
 
+
+/* QUOTA_ENFORCE_INSERT_V1 */
+if ($targetOrgId !== '' && isset($remainingQuota) && $mode !== 'upsert_org') {
+    $plannedInserts = is_array($report['ready_insert'] ?? null) ? count($report['ready_insert']) : 0;
+    if (($actorRole ?? strtolower((string)($actor['role_code'] ?? ''))) !== 'super_admin' && $plannedInserts > $remainingQuota) {
+        http_response_code(409);
+        echo json_encode([
+            'success' => false,
+            'message' => 'จำนวนพนักงานที่จะเพิ่มเกินโควตาขององค์กร',
+            'max_employees' => $maxEmployees ?? 0,
+            'current_employees' => $currentEmployees ?? 0,
+            'remaining_quota' => $remainingQuota,
+            'planned_inserts' => $plannedInserts,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
 $pdo->beginTransaction();
 try {
     $ins = $pdo->prepare(
