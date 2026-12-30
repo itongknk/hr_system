@@ -128,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
 
                 /* HR_QUOTA_SYNC_V2 */
                 $quotaYear = (int)(new DateTime((string)$leave['start_date']))->format('Y');
-                if (!empty($employeeId)) {
+                if ($upd->rowCount() === 1 && !empty($employeeId)) {
                     $pdo->prepare(
                         "UPDATE employee_leave_quotas
                          SET used_days = COALESCE(used_days, 0) + :days
