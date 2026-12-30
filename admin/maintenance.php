@@ -23,6 +23,16 @@ $isStaff = $canUpdateTicket || $isExecutive;
 $msg = '';
 $err = '';
 
+
+function hrDedupeLineTargets(array $targets): array {
+    $out = [];
+    foreach ($targets as $t) {
+        $v = trim((string)$t);
+        if ($v === '') { continue; }
+        if (!in_array($v, $out, true)) { $out[] = $v; }
+    }
+    return $out;
+}
 function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array $payload): void {
     try {
         $text = sprintf(
