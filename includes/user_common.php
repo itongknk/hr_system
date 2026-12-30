@@ -186,6 +186,7 @@ function hrUserResolveActor(PDO $pdo, ?array $currentAuthUser = null): ?array
     $sessLine  = $hasLineId ? trim((string)($_SESSION['line_user_id'] ?? $_SESSION['pending_line_user_id'] ?? '')) : '';
     $sessEmpId = trim((string)($_SESSION['employee_id'] ?? $_SESSION['user_id'] ?? ''));
     $sessCode  = trim((string)($_SESSION['employee_code'] ?? ''));
+    $ucOrg = isset($ucOrg) ? trim((string)$ucOrg) : trim((string)($_SESSION['organization_id'] ?? ''));
 
     if ($sessLine !== '') {
             if ($ucOrg !== '') {

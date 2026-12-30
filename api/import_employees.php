@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
-
+/* HR_OB_GUARD */
+if (ob_get_level() === 0) { ob_start(); }
 require_once __DIR__ . '/../includes/rbac_guard.php';
 require_once __DIR__ . '/../includes/user_common.php';
 
-header('Content-Type: application/json; charset=utf-8');
+if (ob_get_level() > 0) { ob_clean(); } header('Content-Type: application/json; charset=utf-8');
 
 global $pdo;
 if (!$pdo instanceof PDO) {
