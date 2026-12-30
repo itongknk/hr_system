@@ -20,7 +20,7 @@ if (!$pdo instanceof PDO) {
 }
 if (!$pdo instanceof PDO) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'message' => 'ไม่สามารถนำเข้าข้อมูลพนักงานได้ กรุณาตรวจสอบรูปแบบไฟล์และลองใหม่'], JSON_UNESCAPED_UNICODE);
     exit;
 } // ???????????????? DB ????????? includes/config.php ??????????
 $actor = hrUserResolveActor($pdo);
@@ -261,7 +261,7 @@ try {
         'counts'   => array_map('count', $report),
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) {
+    if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
     error_log('import_employees error: ' . $e->getMessage());
