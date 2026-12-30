@@ -41,7 +41,7 @@ function hrUserTableExists(PDO $pdo, string $tableName): bool
             $stmt->execute([':t' => $tableName]);
             return (bool)$stmt->fetchColumn();
         }
-        $stmt = $pdo->prepare('SHOW TABLES LIKE :t');
+        $stmt = $pdo->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = :t LIMIT 1');
         $stmt->execute([':t' => $tableName]);
         return (bool)$stmt->fetchColumn();
     } catch (Throwable $e) {
@@ -74,9 +74,16 @@ function hrUserGetColumns(PDO $pdo, string $tableName): array
             }
         } else {
             $safeTable = preg_replace('/[^A-Za-z0-9_]/', '', $tableName);
-            $stmt = $pdo->query("SHOW COLUMNS FROM `{$safeTable}`");
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                if (!empty($row['Field'])) {
+            $stmt = $pdo->prepare('SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t ORDER BY ordinal_position');
+            $stmt->execute([':t' => $safeTable]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $colName) {
+                if ($colName !== '') {
+                    $cols[] = (string)$colName;
+                }
+            }
+            return $cols;
+            foreach ([] as $row) {
+                if (false) {
                     $cols[] = (string)$row['Field'];
                 }
             }

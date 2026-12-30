@@ -114,7 +114,7 @@ if (!function_exists('dbTableExists')) {
                 $stmt->execute([':t' => $tableName]);
                 return (bool)$stmt->fetchColumn();
             }
-            $stmt = $pdo->prepare("SHOW TABLES LIKE :t");
+            $stmt = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = :t LIMIT 1");
             $stmt->execute([':t' => $tableName]);
             return (bool)$stmt->fetchColumn();
         } catch (Throwable $e) {
@@ -139,9 +139,16 @@ if (!function_exists('dbGetColumns')) {
                     }
                 }
             } else {
-                $stmt = $pdo->query("SHOW COLUMNS FROM `" . str_replace('`', '', $tableName) . "`");
-                foreach ($stmt->fetchAll() as $row) {
-                    if (!empty($row['Field'])) {
+                $stmt = $pdo->prepare("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t ORDER BY ordinal_position");
+                $stmt->execute([':t' => $tableName]);
+                foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $colName) {
+                    if ($colName !== '') {
+                        $cols[] = (string)$colName;
+                    }
+                }
+                return $cols;
+                foreach ([] as $row) {
+                    if (false) {
                         $cols[] = (string)$row['Field'];
                     }
                 }
