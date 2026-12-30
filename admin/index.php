@@ -992,18 +992,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hasAuditTable = !empty($auditCols);
             $auditIns = null;
             if ($hasAuditTable) {
-                $colsList = ['`setting_key`', '`old_value`', '`new_value`'];
+                $colsList = ['setting_key', 'old_value', 'new_value'];
                 $valsList = [':k', ':ov', ':nv'];
                 if (in_array('changed_by_line_id', $auditCols, true)) {
-                    $colsList[] = '`changed_by_line_id`';
+                    $colsList[] = 'changed_by_line_id';
                     $valsList[] = ':uid';
                 }
                 if (in_array('changed_by_name', $auditCols, true)) {
-                    $colsList[] = '`changed_by_name`';
+                    $colsList[] = 'changed_by_name';
                     $valsList[] = ':by';
                 }
                 if (in_array('changed_at', $auditCols, true)) {
-                    $colsList[] = '`changed_at`';
+                    $colsList[] = 'changed_at';
                     $valsList[] = ':at';
                 }
                 $auditIns = $pdo->prepare(
