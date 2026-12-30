@@ -12,7 +12,9 @@ hrRequireOrgModule($pdo, $orgId, 'shift_swap');
 
 $actorId   = (string)($actor['id'] ?? '');
 $actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? 'employee');
-$isManager = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager'], true);
+$isExecutiveSwap = ($actorRole === 'executive');
+$canApproveSwap  = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'manager', 'branch_manager'], true);
+$isManager       = $canApproveSwap || $isExecutiveSwap;
 
 $msg = '';
 $err = '';
@@ -115,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $msg = $nextStatus === 'approved' ? 'ยืนยันและสลับกะเรียบร้อยแล้ว' : 'คู่สลับตอบรับแล้ว ส่งต่อหัวหน้าอนุมัติ';
                 }
             } elseif ($act === 'manager_approve' || $act === 'manager_reject') {
-                if (!$isManager) { throw new RuntimeException('ไม่มีสิทธิ์อนุมัติระดับหัวหน้า'); }
+                if (!$canApproveSwap) { throw new RuntimeException('ไม่มีสิทธิ์อนุมัติระดับหัวหน้า'); }
                 if ((string)$row['status'] !== 'pending_manager') {
                     throw new RuntimeException('คำขอไม่อยู่ในขั้นรอหัวหน้าอนุมัติ');
                 }
@@ -222,6 +224,27 @@ $peers = $stPeers->fetchAll(PDO::FETCH_ASSOC);
 </div>
 
 <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">รายการคำขอสลับกะ (<?= count($requests) ?>)</div>
+<?php
+$cntSwapAll     = count($requests ?? []);
+$cntSwapPeer    = 0;
+$cntSwapMgr     = 0;
+$cntSwapDone    = 0;
+foreach (($requests ?? []) as $rowSwap) {
+    $stSwap = (string)($rowSwap['status'] ?? '');
+    if ($stSwap === 'pending_peer') { $cntSwapPeer++; }
+    elseif ($stSwap === 'pending_manager') { $cntSwapMgr++; }
+    elseif ($stSwap === 'approved') { $cntSwapDone++; }
+}
+?>
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">คำขอทั้งหมด</div><div class="fs-5 fw-bold"><?= $cntSwapAll ?></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">รอคู่สลับ</div><div class="fs-5 fw-bold text-warning"><?= $cntSwapPeer ?></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">รอหัวหน้าอนุมัติ</div><div class="fs-5 fw-bold text-primary"><?= $cntSwapMgr ?></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">อนุมัติแล้ว</div><div class="fs-5 fw-bold text-success"><?= $cntSwapDone ?></div></div></div></div>
+</div>
+<?php if ($isExecutiveSwap): ?>
+<div class="alert alert-light border small py-2 mb-3">มุมมองผู้บริหาร (<strong>executive</strong>): ตรวจสอบภาพรวมการสลับกะและสถานะการอนุมัติ (โหมดอ่าน/ติดตาม)</div>
+<?php endif; ?>
 <div class="card-body table-responsive"><table class="table table-sm align-middle mb-0">
 <thead><tr><th>ผู้ขอ</th><th>กะผู้ขอ</th><th>คู่สลับ</th><th>กะคู่สลับ</th><th>สถานะ</th><th>เหตุผล</th><th>ดำเนินการ</th></tr></thead><tbody>
 <?php foreach ($requests as $q):
@@ -241,15 +264,15 @@ $peers = $stPeers->fetchAll(PDO::FETCH_ASSOC);
   <td><span class="badge bg-<?= $badge ?>"><?= e($st) ?></span></td>
   <td><?= e((string)($q['reason'] ?? '-')) ?></td>
   <td class="d-flex gap-1 flex-wrap">
-    <?php if ($st === 'pending_peer' && ((string)$q['target_employee_id'] === $actorId || $isManager)): ?>
+    <?php if ($st === 'pending_peer' && ((string)$q['target_employee_id'] === $actorId || $canApproveSwap)): ?>
       <form method="POST" class="d-inline"><?= csrf_field() ?><input type="hidden" name="request_id" value="<?= e((string)$q['id']) ?>"><button name="action" value="peer_accept" class="btn btn-success btn-sm">รับสลับ</button></form>
       <form method="POST" class="d-inline"><?= csrf_field() ?><input type="hidden" name="request_id" value="<?= e((string)$q['id']) ?>"><button name="action" value="peer_reject" class="btn btn-outline-danger btn-sm">ปฏิเสธ</button></form>
     <?php endif; ?>
-    <?php if ($st === 'pending_manager' && $isManager): ?>
+    <?php if ($st === 'pending_manager' && $canApproveSwap): ?>
       <form method="POST" class="d-inline"><?= csrf_field() ?><input type="hidden" name="request_id" value="<?= e((string)$q['id']) ?>"><button name="action" value="manager_approve" class="btn btn-primary btn-sm">อนุมัติ</button></form>
       <form method="POST" class="d-inline"><?= csrf_field() ?><input type="hidden" name="request_id" value="<?= e((string)$q['id']) ?>"><button name="action" value="manager_reject" class="btn btn-outline-danger btn-sm">ไม่อนุมัติ</button></form>
     <?php endif; ?>
-    <?php if (in_array($st, ['pending_peer', 'pending_manager'], true) && ((string)$q['requester_employee_id'] === $actorId || $isManager)): ?>
+    <?php if (in_array($st, ['pending_peer', 'pending_manager'], true) && ((string)$q['requester_employee_id'] === $actorId || $canApproveSwap)): ?>
       <form method="POST" class="d-inline"><?= csrf_field() ?><input type="hidden" name="request_id" value="<?= e((string)$q['id']) ?>"><button name="action" value="cancel_swap" class="btn btn-outline-secondary btn-sm">ยกเลิก</button></form>
     <?php endif; ?>
   </td>
