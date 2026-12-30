@@ -155,12 +155,12 @@ function hrApplyShiftSwap(PDO $pdo, string $orgId, array $row, string $actorId):
         $tSch = $st2->fetch(PDO::FETCH_ASSOC);
         if (!$tSch) { throw new RuntimeException('ไม่พบตารางกะคู่สลับ'); }
 
-        $pdo->prepare('UPDATE public.employee_schedules SET shift_id = :sid, updated_at = NOW() WHERE id = :id AND organization_id = :oid')
+        $pdo->prepare('UPDATE public.employee_schedules SET shift_id = :sid WHERE id = :id AND organization_id = :oid')
             ->execute([':sid' => $tSch['shift_id'], ':id' => $rSchId, ':oid' => $orgId]);
-        $pdo->prepare('UPDATE public.employee_schedules SET shift_id = :sid, updated_at = NOW() WHERE id = :id AND organization_id = :oid')
+        $pdo->prepare('UPDATE public.employee_schedules SET shift_id = :sid WHERE id = :id AND organization_id = :oid')
             ->execute([':sid' => $rSch['shift_id'], ':id' => $tSchId, ':oid' => $orgId]);
     } else {
-        $pdo->prepare('UPDATE public.employee_schedules SET employee_id = :eid, updated_at = NOW() WHERE id = :id AND organization_id = :oid')
+        $pdo->prepare('UPDATE public.employee_schedules SET employee_id = :eid WHERE id = :id AND organization_id = :oid')
             ->execute([':eid' => $tEmpId, ':id' => $rSchId, ':oid' => $orgId]);
     }
 }
