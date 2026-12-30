@@ -3,29 +3,123 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
 
-$actor = hrRequireRole($pdo, ['super_admin', 'executive', 'org_admin', 'hr']);
+$actor = hrRequireRole($pdo, ['super_admin', 'executive', 'org_admin', 'hr', 'manager']);
 $orgId = (string)($_SESSION['organization_id'] ?? $actor['organization_id'] ?? '');
+$roleCode = strtolower((string)($actor['role_code'] ?? $_SESSION['role_code'] ?? ''));
+
+$isFullOrg = in_array($roleCode, ['super_admin', 'executive', 'org_admin', 'hr'], true);
+$allowedBranchIds = [];
+if (!$isFullOrg) {
+    if (function_exists('hrGetAllowedBranchIds')) {
+        $allowedBranchIds = array_values(array_filter(array_map('strval', (array)hrGetAllowedBranchIds($pdo, $actor))));
+    }
+    if (!$allowedBranchIds && !empty($actor['default_branch_id'])) {
+        $allowedBranchIds = [(string)$actor['default_branch_id']];
+    }
+    if (!$allowedBranchIds && !empty($actor['id'])) {
+        $stB = $pdo->prepare('SELECT branch_id FROM employee_allowed_branches WHERE employee_id = :eid');
+        $stB->execute([':eid' => (string)$actor['id']]);
+        $allowedBranchIds = array_values(array_filter(array_map('strval', $stB->fetchAll(PDO::FETCH_COLUMN) ?: [])));
+    }
+}
+
+$csvSafe = static function ($v): string {
+    $s = (string)($v ?? '');
+    if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
+        $s = "'" . $s;
+    }
+    return $s;
+};
 
 if (isset($_GET['download'])) {
     $type = (string)$_GET['download'];
-    $sd   = trim((string)($_GET['start_date'] ?? date('Y-m-01')));
-    $ed   = trim((string)($_GET['end_date'] ?? date('Y-m-d')));
+    if (!in_array($type, ['attendance', 'leaves'], true)) {
+        http_response_code(400);
+        exit('Invalid report type');
+    }
 
+    $sd = trim((string)($_GET['start_date'] ?? date('Y-m-01')));
+    $ed = trim((string)($_GET['end_date'] ?? date('Y-m-d')));
+    $d1 = DateTimeImmutable::createFromFormat('Y-m-d', $sd);
+    $d2 = DateTimeImmutable::createFromFormat('Y-m-d', $ed);
+    if (!$d1 || $d1->format('Y-m-d') !== $sd || !$d2 || $d2->format('Y-m-d') !== $ed) {
+        http_response_code(400);
+        exit('Invalid date range');
+    }
+    if ($sd > $ed) {
+        [$sd, $ed] = [$ed, $sd];
+    }
+
+    $safeName = preg_replace('/[^A-Za-z0-9_-]/', '', $type . '_' . $sd . '_to_' . $ed) ?: 'report';
     header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="' . $type . '_' . $sd . '_to_' . $ed . '.csv"');
+    header('Content-Disposition: attachment; filename="' . $safeName . '.csv"');
     $out = fopen('php://output', 'w');
-    fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM สำหรับเปิดใน Excel ภาษาไทยไม่เพี้ยน
+    fwrite($out, "\xEF\xBB\xBF");
+
+    $branchSql = '';
+    $branchParams = [];
+    if (!$isFullOrg) {
+        if (!$allowedBranchIds) {
+            fclose($out);
+            exit;
+        }
+        $ph = [];
+        foreach ($allowedBranchIds as $idx => $bid) {
+            $k = ':b' . $idx;
+            $ph[] = $k;
+            $branchParams[$k] = $bid;
+        }
+        $branchSql = ' AND COALESCE(t.branch_id, e.default_branch_id) IN (' . implode(',', $ph) . ')';
+    }
 
     if ($type === 'attendance') {
         fputcsv($out, ['วันที่-เวลา', 'รหัสพนักงาน', 'ชื่อ-สกุล', 'สาขา', 'แผนก', 'รายการ', 'สถานะ', 'หมายเหตุ']);
-        $st = $pdo->prepare("SELECT t.logged_at, e.employee_code, e.full_name, b.name AS bname, d.name AS dname, t.log_type, t.status, t.note FROM time_logs t JOIN employees e ON e.id=t.employee_id LEFT JOIN branches b ON b.id=t.branch_id LEFT JOIN departments d ON d.id=e.department_id WHERE t.organization_id=:oid AND t.logged_at::date BETWEEN :sd AND :ed ORDER BY t.logged_at ASC");
-        $st->execute([':oid'=>$orgId, ':sd'=>$sd, ':ed'=>$ed]);
-        foreach ($st->fetchAll() as $r) { fputcsv($out, [$r['logged_at'], $r['employee_code'], $r['full_name'], $r['bname']??'-', $r['dname']??'-', $r['log_type'], $r['status'], $r['note']??'']); }
+        $sql = "SELECT t.logged_at, e.employee_code, e.full_name, b.name AS bname, d.name AS dname, t.log_type, t.status, t.note
+                FROM time_logs t
+                JOIN employees e ON e.id = t.employee_id
+                LEFT JOIN branches b ON b.id = COALESCE(t.branch_id, e.default_branch_id)
+                LEFT JOIN departments d ON d.id = e.department_id
+                WHERE t.organization_id = :oid
+                  AND t.logged_at::date BETWEEN :sd AND :ed" . $branchSql . "
+                ORDER BY t.logged_at ASC";
+        $st = $pdo->prepare($sql);
+        $st->execute([':oid' => $orgId, ':sd' => $sd, ':ed' => $ed] + $branchParams);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            fputcsv($out, [
+                $csvSafe($r['logged_at']),
+                $csvSafe($r['employee_code']),
+                $csvSafe($r['full_name']),
+                $csvSafe($r['bname'] ?? '-'),
+                $csvSafe($r['dname'] ?? '-'),
+                $csvSafe($r['log_type']),
+                $csvSafe($r['status']),
+                $csvSafe($r['note'] ?? ''),
+            ]);
+        }
     } elseif ($type === 'leaves') {
         fputcsv($out, ['รหัสพนักงาน', 'ชื่อ-สกุล', 'ประเภทการลา', 'วันเริ่ม', 'วันสิ้นสุด', 'จำนวนวัน', 'เหตุผล', 'สถานะหัวหน้า', 'สถานะ HR']);
-        $st = $pdo->prepare("SELECT e.employee_code, e.full_name, l.leave_type, l.start_date, l.end_date, l.days_count, l.reason, l.manager_status, l.hr_status FROM leave_requests l JOIN employees e ON e.id=l.employee_id WHERE l.organization_id=:oid AND l.start_date BETWEEN :sd AND :ed ORDER BY l.start_date ASC");
-        $st->execute([':oid'=>$orgId, ':sd'=>$sd, ':ed'=>$ed]);
-        foreach ($st->fetchAll() as $r) { fputcsv($out, [$r['employee_code'], $r['full_name'], $r['leave_type'], $r['start_date'], $r['end_date'], $r['days_count'], $r['reason'], $r['manager_status'], $r['hr_status']]); }
+        $leaveBranchSql = str_replace('COALESCE(t.branch_id, e.default_branch_id)', 'e.default_branch_id', $branchSql);
+        $sql = "SELECT e.employee_code, e.full_name, l.leave_type, l.start_date, l.end_date, l.days_count, l.reason, l.manager_status, l.hr_status
+                FROM leave_requests l
+                JOIN employees e ON e.id = l.employee_id
+                WHERE l.organization_id = :oid
+                  AND l.start_date BETWEEN :sd AND :ed" . $leaveBranchSql . "
+                ORDER BY l.start_date ASC";
+        $st = $pdo->prepare($sql);
+        $st->execute([':oid' => $orgId, ':sd' => $sd, ':ed' => $ed] + $branchParams);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            fputcsv($out, [
+                $csvSafe($r['employee_code']),
+                $csvSafe($r['full_name']),
+                $csvSafe($r['leave_type']),
+                $csvSafe($r['start_date']),
+                $csvSafe($r['end_date']),
+                $csvSafe($r['days_count']),
+                $csvSafe($r['reason']),
+                $csvSafe($r['manager_status']),
+                $csvSafe($r['hr_status']),
+            ]);
+        }
     }
     fclose($out);
     exit;
