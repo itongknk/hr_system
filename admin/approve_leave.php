@@ -76,7 +76,7 @@ function sendLinePushNotification($toLineUserId, $messageText) {
 // ประมวลผลการอนุมัติ 2 ขั้นตอน
 /* v1.2 uuid & status helper */
 $hrIsUuid = static fn(string $v): bool => (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $v);
-$hrApproverUuid = (isset($actor['id']) && $hrIsUuid((string)$actor['id'])) ? (string)$actor['id'] : null;
+$hrApproverUuid = null; foreach ([$actor['id'] ?? '', $actor['employee_id'] ?? '', $_SESSION['employee_id'] ?? ''] as $__c) { if ($hrIsUuid((string)$__c)) { $hrApproverUuid = (string)$__c; break; } }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
     require_csrf();
     $leaveId = trim((string)($_POST['leave_id'] ?? ''));
@@ -124,8 +124,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
 
                 // อนุมัติขั้นที่ 2 + ล็อกรายการ (is_locked = 1)
                 $upd = $pdo->prepare("UPDATE leave_requests SET hr_status = 'Approved', is_locked = TRUE, hr_approved_by = ?, hr_approved_at = NOW() WHERE id = ? AND organization_id = ? AND COALESCE(is_locked, FALSE) = FALSE AND LOWER(COALESCE(manager_status, '')) = 'approved' AND LOWER(COALESCE(hr_status, '')) = 'pending'");
-                $upd->execute([$approverName, $leaveId, $orgId]);
+                $upd->execute([$hrApproverUuid, $leaveId, $orgId]);
 
+                $__hrTx = !$pdo->inTransaction(); if ($__hrTx) { $pdo->beginTransaction(); } try {
                 /* HR_QUOTA_SYNC_V2 */
                 $quotaYear = (int)(new DateTime((string)$leave['start_date']))->format('Y');
                 if ($upd->rowCount() === 1 && !empty($employeeId)) {
@@ -151,6 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_approve'])) {
                     $pdo->prepare("UPDATE employees SET annual_leave_quota = GREATEST(0, annual_leave_quota - ?) WHERE line_user_id = ? AND organization_id = ?")->execute([$days, $employeeLineId, $orgId]);
                 }
 
+                if ($__hrTx && $pdo->inTransaction()) { $pdo->commit(); } } catch (Throwable $__hrTxErr) { if ($__hrTx && $pdo->inTransaction()) { $pdo->rollBack(); } throw $__hrTxErr; }
                 $msg = "🎉 HR อนุมัติขั้นที่ 2 สำเร็จ! ระบบได้หักโควต้าวันลาและล็อกรายการ (Locked) เรียบร้อยแล้ว";
 
                 // 📢 ส่ง LINE แจ้งเตือนผลสำเร็จขั้นสุดท้ายให้พนักงาน
