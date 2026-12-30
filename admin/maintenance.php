@@ -238,6 +238,10 @@ $stT = $pdo->prepare(
 );
 $stT->execute([':oid' => $orgId]);
 $maintTemplates = [];
+$maintAssets = [];
+try { $stAst = $pdo->prepare("SELECT id, asset_code, name, branch_id FROM public.assets WHERE organization_id = :oid AND status <> 'retired' ORDER BY asset_code ASC"); $stAst->execute([':oid' => $orgId]); $maintAssets = $stAst->fetchAll(PDO::FETCH_ASSOC) ?: []; } catch (Throwable $e) { $maintAssets = []; }
+$maintAssignees = [];
+try { $stEmp = $pdo->prepare("SELECT id, full_name FROM public.employees WHERE organization_id = :oid AND status = 'active' ORDER BY full_name ASC"); $stEmp->execute([':oid' => $orgId]); $maintAssignees = $stEmp->fetchAll(PDO::FETCH_ASSOC) ?: []; } catch (Throwable $e) { $maintAssignees = []; }
 try { $stTpl = $pdo->prepare("SELECT id, name, category, default_priority, description_template, checklist_json FROM public.maintenance_templates WHERE organization_id = :oid AND is_active = TRUE ORDER BY id ASC"); $stTpl->execute([":oid" => $orgId]); $maintTemplates = $stTpl->fetchAll(PDO::FETCH_ASSOC) ?: []; } catch (Throwable $e) { $maintTemplates = []; }
 $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
 ?><!DOCTYPE html>
@@ -252,6 +256,8 @@ $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
   <h6 class="fw-bold mb-2">เปิดใบแจ้งซ่อมใหม่</h6>
   <form method="POST" class="row g-2"><?= csrf_field() ?><input type="hidden" name="action" value="create_ticket">
 <div class="col-12"><div class="d-flex flex-wrap align-items-center gap-2"><label for="maintenanceTemplateSelect" class="form-label form-label-sm mb-0 text-muted">เน€เธ—เธกเน€เธเธฅเธ•เธเธฑเธเธซเธฒ:</label><select id="maintenanceTemplateSelect" class="form-select form-select-sm" style="max-width:340px"><option value="">-- เน€เธฅเธทเธญเธเธเธธเธ”เน€เธ—เธกเน€เธเธฅเธ•เธเธฑเธเธซเธฒ (เนเธกเนเธเธฑเธเธเธฑเธ) --</option><?php foreach ($maintTemplates as $tpl): ?><option value="<?= (int)$tpl["id"] ?>"><?= e((string)$tpl["name"]) ?> (<?= e((string)$tpl["default_priority"]) ?>)</option><?php endforeach; ?></select><small id="maintenanceTemplateChecklist" class="text-muted"></small></div></div>
+<div class="col-md-6"><select name="asset_id" class="form-select form-select-sm"><option value="">-- ??????? (?????) --</option><?php foreach ($maintAssets as $ast): ?><option value="<?= e((string)$ast['id']) ?>"><?= e((string)$ast['asset_code']) ?> - <?= e((string)$ast['name']) ?></option><?php endforeach; ?></select></div>
+<div class="col-md-6"><select name="assigned_employee_id" class="form-select form-select-sm"><option value="">-- ????????????? (?????) --</option><?php foreach ($maintAssignees as $emp): ?><option value="<?= e((string)$emp['id']) ?>"><?= e((string)$emp['full_name']) ?></option><?php endforeach; ?></select></div>
     <div class="col-md-3"><input type="text" name="title" class="form-control form-control-sm" placeholder="หัวข้อแจ้งซ่อม *" required></div>
     <div class="col-md-2"><select name="branch_id" class="form-select form-select-sm"><option value="">-- สาขา --</option><?php foreach ($branches as $b): ?><option value="<?= e((string)$b['id']) ?>"><?= e((string)$b['name']) ?></option><?php endforeach; ?></select></div>
     <div class="col-md-2"><input type="text" name="category" class="form-control form-control-sm" placeholder="หมวด เช่น แอร์/ไฟฟ้า"></div>
