@@ -16,3 +16,21 @@ declare(strict_types=1);
 
 </body>
 </html>
+
+<script>
+(function () {
+  if (window.hrSidebarFallbackBound) return;
+  window.hrSidebarFallbackBound = true;
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-bs-toggle="offcanvas"][data-bs-target="#hrSidebar"], [data-bs-dismiss="offcanvas"][data-bs-target="#hrSidebar"]');
+    var el = document.getElementById('hrSidebar');
+    if (!el) return;
+    if (window.bootstrap && window.bootstrap.Offcanvas) return;
+    if (!btn) return;
+    ev.preventDefault();
+    var isOpen = el.classList.contains('show');
+    el.classList.toggle('show', !isOpen);
+    el.style.visibility = !isOpen ? 'visible' : 'hidden';
+  });
+})();
+</script>
