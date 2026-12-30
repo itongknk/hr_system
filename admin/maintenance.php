@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/rbac_guard.php';
 if (is_file(__DIR__ . '/../includes/line_notifier.php')) {
     require_once __DIR__ . '/../includes/line_notifier.php';
+require_once __DIR__ . '/../includes/maintenance_guard.php';
 }
 
 $actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager', 'technician', 'employee']);
@@ -71,6 +72,18 @@ function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array 
     }
 }
 
+function hrFetchEmployeeLineUserId(PDO $pdo, string $orgId, ?string $employeeId): string {
+    $empId = trim((string)$employeeId);
+    if ($orgId === '' || $empId === '') { return ''; }
+    try {
+        $st = $pdo->prepare('SELECT line_user_id FROM public.employees WHERE id = :eid AND organization_id = :oid LIMIT 1');
+        $st->execute([':eid' => $empId, ':oid' => $orgId]);
+        return trim((string)$st->fetchColumn());
+    } catch (Throwable $e) {
+        error_log('[maintenance][notify][assignee_lookup] ' . $e->getMessage());
+        return '';
+    }
+}
 function hrFetchReporterLineUserId(PDO $pdo, string $orgId, ?string $reporterEmployeeId): string {
     $empId = trim((string)$reporterEmployeeId);
     if ($orgId === '' || $empId === '') { return ''; }
@@ -133,6 +146,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $rid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null;
             $branchUuid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $bid) ? $bid : null;
 
+            $assetId = hrValidateMaintenanceAsset($pdo, $orgId, $branchId ?? null, $_POST['asset_id'] ?? null);
+            $assigneeId = hrValidateMaintenanceAssignee($pdo, $orgId, $_POST['assigned_employee_id'] ?? null);
+            $category = hrResolveMaintenanceCategory($pdo, (string)($_POST['category'] ?? ''), (string)($_POST['template_id'] ?? ''));
             $pdo->prepare(
                 'INSERT INTO public.maintenance_requests (
                     organization_id, branch_id, reporter_employee_id, ticket_code, title, category, priority, status, description
@@ -198,7 +214,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'priority'        => (string)($curTicket['priority'] ?? 'normal'),
                 'status'          => $status,
                 'resolution_note' => $note,
-            ,
                 'requester_line_user_id' => $reporterLineId,
             ]);
             $msg = 'อัปเดตสถานะใบแจ้งซ่อมเรียบร้อยแล้ว';
