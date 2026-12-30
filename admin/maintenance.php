@@ -15,7 +15,9 @@ hrRequireOrgModule($pdo, $orgId, 'maintenance');
 
 $actorId   = (string)($actor['id'] ?? '');
 $actorRole = (string)($actor['role'] ?? $actor['role_code'] ?? 'employee');
-$isStaff   = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'executive', 'manager', 'branch_manager'], true);
+$isExecutive = ($actorRole === 'executive');
+$canUpdateTicket = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'manager', 'branch_manager'], true);
+$isStaff = $canUpdateTicket || $isExecutive;
 
 $msg = '';
 $err = '';
@@ -177,9 +179,30 @@ $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
   </form>
 </div>
 
+<?php
+$cntTotal  = count($tickets);
+$cntUrgent = 0;
+$cntOpen   = 0;
+$cntDone   = 0;
+foreach ($tickets as $rowKpi) {
+    $p = strtolower((string)($rowKpi['priority'] ?? 'normal'));
+    $s = strtolower((string)($rowKpi['status'] ?? 'open'));
+    if (in_array($p, ['urgent', 'high', 'critical'], true)) { $cntUrgent++; }
+    if (in_array($s, ['resolved', 'closed'], true)) { $cntDone++; } else { $cntOpen++; }
+}
+?>
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">ทั้งหมด</div><div class="fs-5 fw-bold"><?= $cntTotal ?></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">เร่งด่วน / สูง</div><div class="fs-5 fw-bold text-danger"><?= $cntUrgent ?></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">รอดำเนินการ</div><div class="fs-5 fw-bold text-warning"><?= $cntOpen ?></div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card border-0 shadow-sm"><div class="card-body py-2"><div class="small text-muted">เสร็จสิ้น</div><div class="fs-5 fw-bold text-success"><?= $cntDone ?></div></div></div></div>
+</div>
+<?php if ($isExecutive): ?>
+<div class="alert alert-light border small py-2 mb-3">มุมมองผู้บริหาร (<strong>executive</strong>): ตรวจสอบภาพรวม งานเร่งด่วน และหมายเหตุปิดงาน (โหมดอ่าน/ติดตาม)</div>
+<?php endif; ?>
 <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">รายการแจ้งซ่อม (<?= count($tickets) ?>)</div>
 <div class="card-body table-responsive"><table class="table table-sm align-middle mb-0">
-<thead><tr><th>เลขที่</th><th>หัวข้อ</th><th>สาขา</th><th>หมวด</th><th>ความเร่งด่วน</th><th>ผู้แจ้ง</th><th>สถานะ</th><?php if ($isStaff): ?><th>อัปเดต</th><?php endif; ?></tr></thead><tbody>
+<thead><tr><th>เลขที่</th><th>หัวข้อ</th><th>สาขา</th><th>หมวด</th><th>ความเร่งด่วน</th><th>ผู้แจ้ง</th><th>สถานะ</th><?php if ($canUpdateTicket): ?><th>อัปเดต</th><?php endif; ?></tr></thead><tbody>
 <?php foreach ($tickets as $t):
   $st = (string)$t['status'];
   $badge = match ($st) {
@@ -193,10 +216,18 @@ $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
   <td class="fw-bold"><?= e((string)$t['title']) ?><br><small class="text-muted"><?= e((string)($t['description'] ?? '')) ?></small><?php if (!empty($t['resolution_note'])): ?><br><small class="text-success">หมายเหตุ: <?= e((string)$t['resolution_note']) ?></small><?php endif; ?></td>
   <td><?= e((string)($t['branch_name'] ?? '-')) ?></td>
   <td><?= e((string)$t['category']) ?></td>
-  <td><?= e((string)$t['priority']) ?></td>
+  <td><?php
+  $pr = strtolower((string)($t['priority'] ?? 'normal'));
+  $pBadge = match ($pr) {
+    'urgent', 'critical' => 'danger',
+    'high' => 'warning text-dark',
+    'low' => 'secondary',
+    default => 'light text-dark border',
+  };
+?><span class="badge bg-<?= $pBadge ?>"><?= e((string)$t['priority']) ?></span></td>
   <td><?= e((string)($t['reporter_name'] ?? '-')) ?></td>
   <td><span class="badge bg-<?= $badge ?>"><?= e($st) ?></span></td>
-  <?php if ($isStaff): ?>
+  <?php if ($canUpdateTicket): ?>
   <td><form method="POST" class="d-flex gap-1 flex-wrap"><?= csrf_field() ?><input type="hidden" name="action" value="update_status"><input type="hidden" name="ticket_id" value="<?= e((string)$t['id']) ?>">
     <select name="status" class="form-select form-select-sm" style="width:125px">
       <?php foreach (['open', 'in_progress', 'resolved', 'closed'] as $opt): ?>
