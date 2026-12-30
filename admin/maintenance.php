@@ -45,7 +45,7 @@ function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array 
         }
         if ($targetLineId === '' && $orgId !== '') {
             try {
-                $stOwner = $pdo->prepare('SELECT owner_line_user_id FROM public.organizations WHERE id = :oid LIMIT 1');
+                $stOwner = $pdo->prepare("SELECT COALESCE(NULLIF(BTRIM(maintenance_line_group_id), ''''), NULLIF(BTRIM(owner_line_user_id), '''')) FROM public.organizations WHERE id = :oid LIMIT 1");
                 $stOwner->execute([':oid' => $orgId]);
                 $targetLineId = trim((string)$stOwner->fetchColumn());
             } catch (Throwable $eOrg) {
