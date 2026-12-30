@@ -211,12 +211,12 @@ $stReq = $pdo->prepare("SELECT * FROM leave_requests WHERE organization_id = ? O
         <tbody>
             <?php foreach ($requests as $r): ?>
                 <tr>
-                    <td><?= $r['id'] ?></td>
+                    <td><?= htmlspecialchars((string)$r['id'], ENT_QUOTES, 'UTF-8') ?></td>
                     <td><?= htmlspecialchars($r['line_user_id']) ?></td>
                     <td><b><?= htmlspecialchars($r['leave_type']) ?></b></td>
                     <td><?= $r['start_date'] ?> ถึง <?= $r['end_date'] ?></td>
-                    <td><?= $r['manager_status'] === 'approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
-                    <td><?= $r['hr_status'] === 'approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
+                    <td><?= strtolower((string)($r['manager_status'] ?? '')) === 'approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
+                    <td><?= strtolower((string)($r['hr_status'] ?? '')) === 'approved' ? '✅ ผ่าน' : '⏳ รอ' ?></td>
                     <td>
                         <?php if ($r['is_locked'] == 1): ?>
                             <span class="badge-locked">🔒 Locked</span>
@@ -226,14 +226,14 @@ $stReq = $pdo->prepare("SELECT * FROM leave_requests WHERE organization_id = ? O
                     </td>
                     <td>
                         <?php if ($r['is_locked'] == 0): ?>
-                            <?php if ($r['manager_status'] === 'pending'): ?>
+                            <?php if (strtolower((string)($r['manager_status'] ?? '')) === 'pending'): ?>
                                 <form method="POST" style="display:inline;" onsubmit="const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.dataset.orig=b.textContent;b.textContent='กำลังบันทึก...';}"><?= csrf_field() ?>
                                     <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
                                     <input type="hidden" name="approver_role" value="manager">
                                     <input type="hidden" name="approver_name" value="<?= htmlspecialchars($actorName, ENT_QUOTES) ?>">
                                     <button type="submit" name="action_approve" class="btn-m">1️⃣ Manager อนุมัติ</button>
                                 </form>
-                            <?php elseif ($isFullOrgApprover && $r['manager_status'] === 'approved' && $r['hr_status'] === 'pending'): ?>
+                            <?php elseif ($isFullOrgApprover && strtolower((string)($r['manager_status'] ?? '')) === 'approved' && strtolower((string)($r['hr_status'] ?? '')) === 'pending'): ?>
                                 <form method="POST" style="display:inline;" onsubmit="const b=this.querySelector('button[type=submit]');if(b){b.disabled=true;b.dataset.orig=b.textContent;b.textContent='กำลังบันทึก...';}"><?= csrf_field() ?>
                                     <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
                                     <input type="hidden" name="approver_role" value="hr">
