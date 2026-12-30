@@ -17,6 +17,29 @@ $isStaff   = in_array($actorRole, ['super_admin', 'org_admin', 'hr', 'executive'
 $msg = '';
 $err = '';
 
+function hrNotifyMaintenanceEvent(PDO $pdo, string $orgId, string $event, array $payload): void {
+    try {
+        $text = sprintf(
+            "[แจ้งซ่อม %s] %s\nหัวข้อ: %s\nความเร่งด่วน: %s\nสถานะ: %s",
+            (string)($payload['ticket_code'] ?? '-'),
+            $event,
+            (string)($payload['title'] ?? '-'),
+            (string)($payload['priority'] ?? 'normal'),
+            (string)($payload['status'] ?? '-')
+        );
+        if (!empty($payload['resolution_note'])) {
+            $text .= "\nหมายเหตุ: " . (string)$payload['resolution_note'];
+        }
+        if (function_exists('hrSendOrgLineNotification')) {
+            hrSendOrgLineNotification($pdo, $orgId, $text, 'maintenance');
+        } elseif (function_exists('sendLineNotify')) {
+            sendLineNotify($text);
+        }
+    } catch (Throwable $e) {
+        error_log('[maintenance][notify] ' . $e->getMessage());
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
     $act = (string)($_POST['action'] ?? '');
@@ -31,43 +54,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($title === '') { throw new RuntimeException('กรุณาระบุหัวข้อแจ้งซ่อม'); }
             if (!in_array($prio, ['low', 'normal', 'high', 'urgent'], true)) { $prio = 'normal'; }
 
+            $ticketCode = 'MT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+            $rid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null;
+            $branchUuid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $bid) ? $bid : null;
+
             $pdo->prepare(
                 'INSERT INTO public.maintenance_requests (
-                    organization_id, branch_id, reporter_employee_id, title, category, priority, status, description
-                 ) VALUES (:oid, :bid, :rid, :title, :cat, :prio, :st, :descr)'
+                    organization_id, branch_id, reporter_employee_id, ticket_code, title, category, priority, status, description
+                 ) VALUES (:oid, :bid, :rid, :code, :title, :cat, :prio, :st, :descr)'
             )->execute([
                 ':oid'   => $orgId,
-                ':bid'   => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $bid) ? $bid : null,
-                ':rid'   => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null,
+                ':bid'   => $branchUuid,
+                ':rid'   => $rid,
+                ':code'  => $ticketCode,
                 ':title' => $title,
                 ':cat'   => $cat !== '' ? $cat : 'general',
                 ':prio'  => $prio,
                 ':st'    => 'open',
                 ':descr' => $desc !== '' ? $desc : null,
             ]);
-            $msg = 'บันทึกใบแจ้งซ่อมเรียบร้อยแล้ว';
+
+            hrNotifyMaintenanceEvent($pdo, $orgId, 'เปิดใบแจ้งซ่อมใหม่', [
+                'ticket_code' => $ticketCode,
+                'title'       => $title,
+                'priority'    => $prio,
+                'status'      => 'open',
+            ]);
+            $msg = "บันทึกใบแจ้งซ่อม {$ticketCode} เรียบร้อยแล้ว";
         } elseif ($act === 'update_status') {
             if (!$isStaff) { throw new RuntimeException('ไม่มีสิทธิ์อัปเดตสถานะใบแจ้งซ่อม'); }
             $tid    = trim((string)($_POST['ticket_id'] ?? ''));
             $status = (string)($_POST['status'] ?? '');
+            $note   = trim((string)($_POST['resolution_note'] ?? ''));
+
             if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $tid)) {
                 throw new RuntimeException('รหัสใบแจ้งซ่อมไม่ถูกต้อง');
             }
             if (!in_array($status, ['open', 'in_progress', 'resolved', 'closed'], true)) {
                 throw new RuntimeException('สถานะไม่ถูกต้อง');
             }
+
+            $aid = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null;
+            $stFetch = $pdo->prepare('SELECT ticket_code, title, priority FROM public.maintenance_requests WHERE id = :id AND organization_id = :oid LIMIT 1');
+            $stFetch->execute([':id' => $tid, ':oid' => $orgId]);
+            $curTicket = $stFetch->fetch(PDO::FETCH_ASSOC);
+            if (!$curTicket) { throw new RuntimeException('ไม่พบใบแจ้งซ่อม'); }
+
             $pdo->prepare(
                 'UPDATE public.maintenance_requests
                  SET status = :st,
                      assigned_employee_id = COALESCE(assigned_employee_id, :aid),
+                     resolution_note = CASE WHEN :note <> \'\' THEN :note ELSE resolution_note END,
                      resolved_at = CASE WHEN :st IN (\'resolved\', \'closed\') THEN COALESCE(resolved_at, NOW()) ELSE NULL END,
                      updated_at = NOW()
                  WHERE id = :id AND organization_id = :oid'
             )->execute([
-                ':st'  => $status,
-                ':aid' => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $actorId) ? $actorId : null,
-                ':id'  => $tid,
-                ':oid' => $orgId,
+                ':st'   => $status,
+                ':aid'  => $aid,
+                ':note' => $note,
+                ':id'   => $tid,
+                ':oid'  => $orgId,
+            ]);
+
+            hrNotifyMaintenanceEvent($pdo, $orgId, 'อัปเดตสถานะใบแจ้งซ่อม', [
+                'ticket_code'     => (string)($curTicket['ticket_code'] ?? '-'),
+                'title'           => (string)($curTicket['title'] ?? '-'),
+                'priority'        => (string)($curTicket['priority'] ?? 'normal'),
+                'status'          => $status,
+                'resolution_note' => $note,
             ]);
             $msg = 'อัปเดตสถานะใบแจ้งซ่อมเรียบร้อยแล้ว';
         }
@@ -113,7 +167,7 @@ $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
 
 <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">รายการแจ้งซ่อม (<?= count($tickets) ?>)</div>
 <div class="card-body table-responsive"><table class="table table-sm align-middle mb-0">
-<thead><tr><th>หัวข้อ</th><th>สาขา</th><th>หมวด</th><th>ความเร่งด่วน</th><th>ผู้แจ้ง</th><th>สถานะ</th><?php if ($isStaff): ?><th>อัปเดต</th><?php endif; ?></tr></thead><tbody>
+<thead><tr><th>เลขที่</th><th>หัวข้อ</th><th>สาขา</th><th>หมวด</th><th>ความเร่งด่วน</th><th>ผู้แจ้ง</th><th>สถานะ</th><?php if ($isStaff): ?><th>อัปเดต</th><?php endif; ?></tr></thead><tbody>
 <?php foreach ($tickets as $t):
   $st = (string)$t['status'];
   $badge = match ($st) {
@@ -123,19 +177,22 @@ $tickets = $stT->fetchAll(PDO::FETCH_ASSOC);
   };
 ?>
 <tr>
-  <td class="fw-bold"><?= e((string)$t['title']) ?><br><small class="text-muted"><?= e((string)($t['description'] ?? '')) ?></small></td>
+  <td class="text-nowrap small fw-semibold"><?= e((string)($t['ticket_code'] ?? '-')) ?></td>
+  <td class="fw-bold"><?= e((string)$t['title']) ?><br><small class="text-muted"><?= e((string)($t['description'] ?? '')) ?></small><?php if (!empty($t['resolution_note'])): ?><br><small class="text-success">หมายเหตุ: <?= e((string)$t['resolution_note']) ?></small><?php endif; ?></td>
   <td><?= e((string)($t['branch_name'] ?? '-')) ?></td>
   <td><?= e((string)$t['category']) ?></td>
   <td><?= e((string)$t['priority']) ?></td>
   <td><?= e((string)($t['reporter_name'] ?? '-')) ?></td>
   <td><span class="badge bg-<?= $badge ?>"><?= e($st) ?></span></td>
   <?php if ($isStaff): ?>
-  <td><form method="POST" class="d-flex gap-1"><?= csrf_field() ?><input type="hidden" name="action" value="update_status"><input type="hidden" name="ticket_id" value="<?= e((string)$t['id']) ?>">
-    <select name="status" class="form-select form-select-sm" style="width:130px">
+  <td><form method="POST" class="d-flex gap-1 flex-wrap"><?= csrf_field() ?><input type="hidden" name="action" value="update_status"><input type="hidden" name="ticket_id" value="<?= e((string)$t['id']) ?>">
+    <select name="status" class="form-select form-select-sm" style="width:125px">
       <?php foreach (['open', 'in_progress', 'resolved', 'closed'] as $opt): ?>
         <option value="<?= $opt ?>" <?= $st === $opt ? 'selected' : '' ?>><?= $opt ?></option>
       <?php endforeach; ?>
-    </select><button class="btn btn-sm btn-outline-primary">บันทึก</button></form></td>
+    </select>
+    <input type="text" name="resolution_note" class="form-control form-control-sm" style="width:160px" placeholder="หมายเหตุปิดงาน">
+    <button class="btn btn-sm btn-outline-primary">บันทึก</button></form></td>
   <?php endif; ?>
 </tr>
 <?php endforeach; ?></tbody></table></div></div>
