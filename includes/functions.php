@@ -32,11 +32,11 @@ function calculateLeaveDays(string $startDate, string $endDate, array $holidays 
 
     $holidaySet = array_flip($holidays);
     $start = new DateTimeImmutable($startDate);
-    $end   = new DateTimeImmutable($endDate)->modify('+1 day');
+    $end   = (new DateTimeImmutable($endDate))->modify('+1 day');
 
     $days = 0;
     for ($cur = $start; $cur < $end; $cur = $cur->modify('+1 day')) {
-        $dayOfWeek = (int)$cur->format('N'); // 1 = จันทร์ ... 7 = อาทิตย์
+        $dayOfWeek = (int)$cur->format('N');
         $ymd = $cur->format('Y-m-d');
         if ($dayOfWeek < 6 && !isset($holidaySet[$ymd])) {
             $days++;
@@ -65,31 +65,29 @@ function formatDateThai(?string $dateString, bool $showTime = false): string
         7  => 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
     ];
 
-    $day       = date('j', $timestamp);
-    $month     = $thaiMonths[(int)date('n', $timestamp)] ?? '';
-    $buddhistY = (int)date('Y', $timestamp) + 543;
+    $day   = (int)date('j', $timestamp);
+    $month = (int)date('n', $timestamp);
+    $year  = (int)date('Y', $timestamp) + 543;
+    $monthName = $thaiMonths[$month] ?? date('M', $timestamp);
 
-    $formatted = "{$day} {$month} {$buddhistY}";
+    $result = sprintf('%d %s %d', $day, $monthName, $year);
     if ($showTime) {
-        $formatted .= ' เวลา ' . date('H:i น.', $timestamp);
+        $result .= ' ' . date('H:i', $timestamp) . ' น.';
     }
 
-    return $formatted;
+    return $result;
 }
 
 /**
- * คืนค่า CSS Class สำหรับ Badge สถานะการลา
+ * คืนค่าคลาส badge ตามสถานะคำขอลา/ลงเวลา
  */
 function getStatusBadgeClass(?string $status): string
 {
-    switch (strtolower(trim((string)$status))) {
-        case 'approved':
-            return 'bg-success';
-        case 'rejected':
-            return 'bg-danger';
-        case 'pending':
-            return 'bg-warning text-dark';
-        default:
-            return 'bg-secondary';
-    }
+    $key = strtolower(trim((string)$status));
+    return match ($key) {
+        'approved', 'valid', 'completed' => 'bg-success',
+        'pending', 'late', 'break_start' => 'bg-warning text-dark',
+        'rejected', 'cancelled', 'canceled', 'outside_area', 'outside_late' => 'bg-danger',
+        default => 'bg-secondary',
+    };
 }
