@@ -198,19 +198,61 @@ $bsUrl = 'https://' . 'cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.m
     </div>
     <?php if ($msg): ?><div class="alert alert-success py-2 small"><?= e($msg) ?></div><?php endif; ?>
     <?php if ($err): ?><div class="alert alert-danger py-2 small"><?= e($err) ?></div><?php endif; ?>
-    <form method="POST"><?= csrf_field() ?>
-        <input type="hidden" name="latitude" id="lat"><input type="hidden" name="longitude" id="lng"><input type="hidden" name="accuracy" id="acc">
-        <?php if ($canOutsideCheck): ?>
-        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="outside_mode" value="1" id="outChk" onchange="document.getElementById('noteBox').classList.toggle('d-none', !this.checked)"><label class="form-check-label small text-muted" for="outChk">ลงเวลานอกพื้นที่ / Work from Home</label></div>
-        <div id="noteBox" class="mb-3 d-none"><input type="text" name="note" class="form-control form-control-sm" placeholder="ระบุสถานที่หรือเหตุผล *"></div>
-        <?php endif; ?>
-        <div class="row g-2">
-            <div class="col-6"><button type="submit" name="log_type" value="check_in" class="btn btn-success w-100 py-3 fw-bold" <?= $canCheckIn?'':'disabled' ?>>เข้างาน</button></div>
-            <div class="col-6"><button type="submit" name="log_type" value="check_out" class="btn btn-danger w-100 py-3 fw-bold" <?= $canCheckOut?'':'disabled' ?>>ออกงาน</button></div>
-            <div class="col-6"><button type="submit" name="log_type" value="break_start" class="btn btn-warning w-100 py-2 fw-bold" <?= $canBreakStart?'':'disabled' ?>>พักเบรก</button></div>
-            <div class="col-6"><button type="submit" name="log_type" value="break_end" class="btn btn-info text-white w-100 py-2 fw-bold" <?= $canBreakEnd?'':'disabled' ?>>กลับจากเบรก</button></div>
-        </div>
-    </form>
+    <form method="POST" id="timeclockForm" data-cooldown="<?= (int)($cooldownRemaining ?? 0) ?>"><?= csrf_field() ?>
+          <input type="hidden" name="latitude" id="lat"><input type="hidden" name="longitude" id="lng"><input type="hidden" name="accuracy" id="acc">
+          <?php if (($cooldownRemaining ?? 0) > 0): ?>
+          <div id="cooldownBanner" class="alert alert-warning py-2 small mb-2">กำลังหน่วงเวลาป้องกันการกดซ้ำ เหลืออีก <strong id="cooldownSec"><?= (int)$cooldownRemaining ?></strong> วินาที</div>
+          <?php endif; ?>
+          <?php if ($canOutsideCheck): ?>
+          <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="outside_mode" value="1" id="outChk" onchange="document.getElementById('noteBox').classList.toggle('d-none', !this.checked)"><label class="form-check-label small text-muted" for="outChk">ลงเวลานอกพื้นที่ / Work from Home</label></div>
+          <div id="noteBox" class="mb-3 d-none"><input type="text" name="note" class="form-control form-control-sm" placeholder="ระบุสถานที่หรือเหตุผล *"></div>
+          <?php endif; ?>
+          <div class="row g-2">
+              <div class="col-6"><button type="submit" name="log_type" value="check_in" class="btn btn-success w-100 py-3 fw-bold tc-btn" <?= (($canCheckIn ?? false) && (($cooldownRemaining ?? 0) === 0))?'':'disabled' ?>>เข้างาน</button></div>
+              <div class="col-6"><button type="submit" name="log_type" value="check_out" class="btn btn-danger w-100 py-3 fw-bold tc-btn" <?= (($canCheckOut ?? false) && (($cooldownRemaining ?? 0) === 0))?'':'disabled' ?>>ออกงาน</button></div>
+              <div class="col-6"><button type="submit" name="log_type" value="break_start" class="btn btn-warning w-100 py-2 fw-bold tc-btn" <?= (($canBreakStart ?? false) && (($cooldownRemaining ?? 0) === 0))?'':'disabled' ?>>พักเบรก</button></div>
+              <div class="col-6"><button type="submit" name="log_type" value="break_end" class="btn btn-info text-white w-100 py-2 fw-bold tc-btn" <?= (($canBreakEnd ?? false) && (($cooldownRemaining ?? 0) === 0))?'':'disabled' ?>>กลับจากเบรก</button></div>
+          </div>
+      </form>
+      <script>
+      (function () {
+        const form = document.getElementById('timeclockForm');
+        if (!form) return;
+        const btns = Array.from(form.querySelectorAll('.tc-btn'));
+        const origDisabled = new Map(btns.map(b => [b, b.disabled]));
+        let left = parseInt(form.dataset.cooldown || '0', 10) || 0;
+        const secEl = document.getElementById('cooldownSec');
+        const banner = document.getElementById('cooldownBanner');
+        let timer = null;
+
+        function setCooldownLock(active) {
+          btns.forEach(b => {
+            b.disabled = active ? true : Boolean(origDisabled.get(b));
+          });
+        }
+        if (left > 0) {
+          setCooldownLock(true);
+          timer = setInterval(() => {
+            left -= 1;
+            if (secEl) secEl.textContent = String(Math.max(0, left));
+            if (left <= 0) {
+              clearInterval(timer);
+              if (banner) banner.classList.add('d-none');
+              setCooldownLock(false);
+            }
+          }, 1000);
+        }
+        form.addEventListener('submit', function (e) {
+          if (form.dataset.submitting === '1') { e.preventDefault(); return; }
+          form.dataset.submitting = '1';
+          const submitter = e.submitter;
+          btns.forEach(b => { b.disabled = true; });
+          if (submitter) {
+            submitter.textContent = 'กำลังบันทึก...';
+          }
+        });
+      })();
+      </script>
 </div>
 <div class="card border-0 shadow-sm rounded-4 p-3"><h6 class="fw-bold mb-2">ประวัติลงเวลาวันนี้</h6>
 <table class="table table-sm small mb-0"><thead><tr><th>เวลา</th><th>รายการ</th><th>สาขา</th><th>สถานะ</th></tr></thead><tbody>
