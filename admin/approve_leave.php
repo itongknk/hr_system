@@ -1,9 +1,30 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
 require_once __DIR__ . '/../includes/auth.php';
-$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr']);
+/* APPROVE_FLOW_V2 */
+$actor = hrRequireRole($pdo, ['super_admin', 'org_admin', 'hr', 'manager']);
 $orgId = (string)($actor['organization_id'] ?? $_SESSION['organization_id'] ?? '');
 if ($orgId === '') { exit('Organization not found'); }
+$actorRole = strtolower(trim((string)($actor['role'] ?? $actor['role_code'] ?? '')));
+$actorName = trim((string)($actor['full_name'] ?? $actor['name'] ?? $actor['email'] ?? 'System User'));
+$isFullOrgApprover = in_array($actorRole, ['super_admin', 'org_admin', 'hr'], true);
+$allowedBranchIds = [];
+if (!$isFullOrgApprover) {
+    if (function_exists('hrGetAllowedBranchIds')) {
+        $allowedBranchIds = array_values(array_filter(array_map('strval', (array)hrGetAllowedBranchIds($pdo, $actor))));
+    }
+    if (!$allowedBranchIds && !empty($actor['default_branch_id'])) {
+        $allowedBranchIds = [(string)$actor['default_branch_id']];
+    }
+    if (!$allowedBranchIds) {
+        $empId = (string)($actor['employee_id'] ?? $actor['id'] ?? '');
+        if ($empId !== '') {
+            $stB = $pdo->prepare('SELECT branch_id FROM employee_allowed_branches WHERE employee_id = :eid');
+            $stB->execute([':eid' => $empId]);
+            $allowedBranchIds = array_values(array_filter(array_map('strval', $stB->fetchAll(PDO::FETCH_COLUMN) ?: [])));
+        }
+    }
+}
 
 if (!isset($pdo) && isset($conn)) {
     $pdo = $conn;
@@ -196,14 +217,14 @@ $stReq = $pdo->prepare("SELECT * FROM leave_requests WHERE organization_id = ? O
                                 <form method="POST" style="display:inline;">
                                     <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
                                     <input type="hidden" name="approver_role" value="manager">
-                                    <input type="hidden" name="approver_name" value="Manager ชื่อผู้ใช้จริง">
+                                    <input type="hidden" name="approver_name" value="<?= htmlspecialchars($actorName, ENT_QUOTES) ?>">
                                     <button type="submit" name="action_approve" class="btn-m">1️⃣ Manager อนุมัติ</button>
                                 </form>
-                            <?php elseif ($r['manager_status'] === 'Approved' && $r['hr_status'] === 'Pending'): ?>
+                            <?php elseif ($isFullOrgApprover && $r['manager_status'] === 'Approved' && $r['hr_status'] === 'Pending'): ?>
                                 <form method="POST" style="display:inline;">
                                     <input type="hidden" name="leave_id" value="<?= $r['id'] ?>">
                                     <input type="hidden" name="approver_role" value="hr">
-                                    <input type="hidden" name="approver_name" value="HR ชื่อผู้ใช้จริง">
+                                    <input type="hidden" name="approver_name" value="<?= htmlspecialchars($actorName, ENT_QUOTES) ?>">
                                     <button type="submit" name="action_approve" class="btn-hr">2️⃣ HR อนุมัติ & ล็อก</button>
                                 </form>
                             <?php endif; ?>
