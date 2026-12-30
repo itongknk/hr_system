@@ -60,7 +60,7 @@ if (($pdo ?? null) instanceof PDO && $navOrgId !== '' && function_exists('hrIsOr
         <?php if ($navShowMaintenance): ?>
             <li class="nav-item"><a class="nav-link <?= $curPage==='maintenance.php'?'active':'' ?>" href="maintenance.php">🛠️ แจ้งซ่อม</a></li>
         <?php if ($navShowMaintenance): ?>
-            <li class="nav-item"><a class="nav-link <?= $curPage==='assets.php'?'active':'' ?>" href="assets.php">?? ???????</a></li>
+            <li class="nav-item"><a class="nav-link <?= $curPage==='assets.php'?'active':'' ?>" href="assets.php">?? ??????????????</a></li>
         <?php endif; ?>
         <?php endif; ?>
     </ul>
