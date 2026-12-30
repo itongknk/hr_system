@@ -1,3 +1,31 @@
+<?php
+/* v1.2 standalone guard */
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    $hasAuth = !empty($_SESSION['user_id'])
+        || !empty($_SESSION['admin_id'])
+        || !empty($_SESSION['employee_id'])
+        || !empty($_SESSION['role'])
+        || !empty($_SESSION['organization_id']);
+    if (!$hasAuth && !isset($pdo)) {
+        $cfg = __DIR__ . '/../includes/config.php';
+        if (is_file($cfg)) {
+            require_once $cfg;
+        }
+        $hasAuth = !empty($_SESSION['user_id'])
+            || !empty($_SESSION['admin_id'])
+            || !empty($_SESSION['employee_id'])
+            || !empty($_SESSION['role']);
+        if (!$hasAuth) {
+            http_response_code(302);
+            header('Location: /admin/login.php');
+            exit;
+        }
+    }
+}
+?>
 <!-- แท็บ 7. ระบบรายงาน (เพิ่มตัวกรอง Role) -->
 <div class="tab-pane fade" id="report-panel">
     <div class="card p-4 shadow-sm border-0">
