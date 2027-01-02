@@ -220,6 +220,17 @@ $bsUrl = 'https://' . 'cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.m
               <div class="col-6"><button type="submit" name="log_type" value="break_start" class="btn btn-warning w-100 py-2 fw-bold tc-btn" <?= (($canBreakStart ?? false) && (($cooldownRemaining ?? 0) === 0))?'':'disabled' ?>>พักเบรก</button></div>
               <div class="col-6"><button type="submit" name="log_type" value="break_end" class="btn btn-info text-white w-100 py-2 fw-bold tc-btn" <?= (($canBreakEnd ?? false) && (($cooldownRemaining ?? 0) === 0))?'':'disabled' ?>>กลับจากเบรก</button></div>
           </div>
+          <div id="timeclockHint" class="form-text text-muted mt-2">
+            <?php if (($cooldownRemaining ?? 0) > 0): ?>
+              กำลังหน่วงเวลาป้องกันการกดซ้ำ กรุณารอจนครบเวลาก่อนทำรายการถัดไป
+            <?php elseif (!($canCheckIn ?? false) && (($canBreakStart ?? false) || ($canCheckOut ?? false))): ?>
+              เข้างานแล้ว สามารถเลือก พักเบรก หรือ ออกงาน ได้ตามลำดับ
+            <?php elseif ($canBreakEnd ?? false): ?>
+              กำลังพักเบรก กรุณากด กลับจากเบรก ก่อนกด ออกงาน
+            <?php else: ?>
+              กรุณากด เข้างาน เพื่อเริ่มรอบการทำงานของวันนี้
+            <?php endif; ?>
+          </div>
       </form>
       <script>
       (function () {
@@ -253,6 +264,17 @@ $bsUrl = 'https://' . 'cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.m
           if (form.dataset.submitting === '1') { e.preventDefault(); return; }
           form.dataset.submitting = '1';
           const submitter = e.submitter;
+          const latVal = (document.getElementById('lat')?.value || '').trim();
+          const lngVal = (document.getElementById('lng')?.value || '').trim();
+          if (<?= json_encode((bool)$enforceGps) ?> && (!latVal || !lngVal)) {
+            e.preventDefault();
+            const hint = document.getElementById('timeclockHint') || document.getElementById('gpsStatus');
+            if (hint) {
+              hint.textContent = 'ยังไม่ได้รับพิกัด GPS กรุณากด "รีเฟรชพิกัด GPS" และอนุญาต Location ก่อนลงเวลา';
+              hint.className = 'small text-danger mt-2 fw-semibold';
+            }
+            return;
+          }
           btns.forEach(b => { b.disabled = true; });
           if (submitter) {
             submitter.textContent = 'กำลังบันทึก...';
@@ -276,7 +298,15 @@ function fetchGps() {
     if (!navigator.geolocation) { el.textContent = 'เบราว์เซอร์ไม่รองรับ GPS'; return; }
     navigator.geolocation.getCurrentPosition(
         p => { document.getElementById('lat').value = p.coords.latitude; document.getElementById('lng').value = p.coords.longitude; document.getElementById('acc').value = p.coords.accuracy; el.textContent = 'พร้อมลงเวลา (GPS ±' + Math.round(p.coords.accuracy) + ' ม.)'; el.className = 'small text-info mt-1'; },
-        () => { el.textContent = 'กรุณาเปิด Location'; el.className = 'small text-danger mt-1'; },
+        err => {
+          const reason = err && err.code === 1
+            ? 'ถูกบล็อกสิทธิ์ Location (กดไอคอนกุญแจ/ตั้งค่าเว็บเพื่ออนุญาต)'
+            : (err && err.code === 3
+              ? 'หมดเวลารอพิกัด GPS กดรีเฟรชพิกัด GPS อีกครั้ง'
+              : 'ไม่สามารถอ่านพิกัด GPS ได้ กรุณาเปิด Location');
+          el.textContent = reason;
+          el.className = 'small text-danger mt-1';
+        },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
 }
