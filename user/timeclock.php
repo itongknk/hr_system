@@ -10,7 +10,7 @@ $orgId = (string)($_SESSION['organization_id'] ?? $emp['organization_id']);
 
 $stFull = $pdo->prepare(
     "SELECT e.*, b.name AS branch_name, b.latitude AS branch_lat, b.longitude AS branch_lng, b.radius_meters,
-            s.name AS shift_name, s.start_time, s.end_time, s.grace_late_minutes
+            s.name AS shift_name, s.start_time, s.end_time, s.grace_late_minutes, s.early_checkin_minutes, s.late_grace_minutes
      FROM employees e
      LEFT JOIN branches b ON b.id = e.default_branch_id
      LEFT JOIN shifts s ON s.id = e.default_shift_id
@@ -127,8 +127,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_type'])) {
 
         $isOutside = $isOutside || ($enforceGps && $matchedBranchId === null);
         $status = $isOutside ? 'outside_area' : 'valid';
+        $earlyFlagNote = '';
         if ($logType === 'check_in' && !empty($emp['start_time'])) {
-            $shiftStart = strtotime(date('Y-m-d') . ' ' . $emp['start_time']) + ((int)($emp['grace_late_minutes'] ?? 0) * 60);
+            $baseShiftStart = strtotime(date('Y-m-d') . ' ' . $emp['start_time']);
+            $lateGraceMin   = (int)($emp['late_grace_minutes'] ?? ($emp['grace_late_minutes'] ?? 0));
+            $earlyCheckMin  = (int)($emp['early_checkin_minutes'] ?? 30);
+            if ($earlyCheckMin > 0 && time() < ($baseShiftStart - ($earlyCheckMin * 60))) {
+                $earlyFlagNote = 'early_checkin:' . $earlyCheckMin . 'm';
+            }
+            $shiftStart = $baseShiftStart + (max(0, $lateGraceMin) * 60);
             if (time() > $shiftStart) { $status = $isOutside ? 'outside_late' : 'late'; }
         }
 
@@ -138,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['log_type'])) {
         $lockStmt = $pdo->prepare("SELECT pg_advisory_xact_lock(hashtext(:k))");
         $lockStmt->execute([':k' => $orgIdForLock . ':' . $empId]);
         $pdo->prepare("INSERT INTO time_logs (organization_id, employee_id, branch_id, log_type, logged_at, latitude, longitude, source, status, note) VALUES (:oid, :eid, :bid, :type, NOW(), :lat, :lng, 'line_web', :st, :nt)")
-            ->execute([':oid' => $orgIdForLock, ':eid' => $empId, ':bid' => $matchedBranchId, ':type' => $logType, ':lat' => $lat, ':lng' => $lng, ':st' => $status, ':nt' => $note !== '' ? $note : null]);
+            ->execute([':oid' => $orgIdForLock, ':eid' => $empId, ':bid' => $matchedBranchId, ':type' => $logType, ':lat' => $lat, ':lng' => $lng, ':st' => $status, ':nt' => trim(($note !== '' ? $note : '') . ($earlyFlagNote !== '' ? ($note !== '' ? ' | ' : '') . $earlyFlagNote : '')) ?: null]);
         $pdo->commit();
     } catch (PDOException $pe) {
         if ($pdo->inTransaction()) { $pdo->rollBack(); }

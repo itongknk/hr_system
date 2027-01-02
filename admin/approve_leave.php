@@ -36,41 +36,12 @@ $msg = '';
 // ฟังก์ชันสำหรับส่ง LINE Messaging API (ป้องกัน Network Timeout)
 // ==========================================
 function sendLinePushNotification($toLineUserId, $messageText) {
-    $channelAccessToken = 'YOUR_LINE_CHANNEL_ACCESS_TOKEN'; // 💡 ใส่ Channel Access Token ของคุณ
-
-    if (empty($toLineUserId) || empty($channelAccessToken) || $channelAccessToken === 'YOUR_LINE_CHANNEL_ACCESS_TOKEN') {
-        return false; 
+    global $pdo;
+    $orgId = (string)($_SESSION['organization_id'] ?? '');
+    if ($toLineUserId === '' || !function_exists('hrSendLineFlex') || !isset($pdo)) {
+        return;
     }
-
-    $url = 'https://api.line.me/v2/bot/message/push';
-    $data = [
-        'to' => $toLineUserId,
-        'messages' => [
-            [
-                'type' => 'text',
-                'text' => $messageText
-            ]
-        ]
-    ];
-
-    $ch = curl_init($url);
-    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        'Content-Type: application/json',
-        'Authorization: Bearer ' . $channelAccessToken
-    ]);
-    
-    // 🛡️ ป้องกันระบบค้าง (Timeout 3 วินาที)
-    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-
-    $result = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    return ($httpCode === 200);
+    hrSendLineFlex($pdo, $orgId, (string)$toLineUserId, 'แจ้งผลการขอลาหยุด', '#0F766E', (string)$messageText, []);
 }
 
 // ประมวลผลการอนุมัติ 2 ขั้นตอน

@@ -52,7 +52,7 @@ if (($pdo ?? null) instanceof PDO && $navOrgId !== '' && function_exists('hrIsOr
             <li class="nav-item mt-2 pt-2 border-top border-secondary">
                 <a class="nav-link text-warning <?= $curPage==='manage_organizations.php'?'active':'' ?>" href="manage_organizations.php">🏢 จัดการองค์กร (Super Admin)</a>
             </li>
-            <li class="nav-item"><a class="nav-link <?= $curPage==='approve_onboarding.php'?'active':'' ?>" href="approve_onboarding.php">? ?????????????????</a></li>
+            <li class="nav-item"><a class="nav-link <?= $curPage==='approve_onboarding.php'?'active':'' ?>" href="approve_onboarding.php">📝 อนุมัติเปิดองค์กรใหม่</a></li>
         <?php endif; ?>
         <?php if ($navShowShiftSwap): ?>
             <li class="nav-item"><a class="nav-link <?= $curPage==='shift_swap.php'?'active':'' ?>" href="shift_swap.php">🔄 คำขอสลับกะ</a></li>
@@ -60,7 +60,7 @@ if (($pdo ?? null) instanceof PDO && $navOrgId !== '' && function_exists('hrIsOr
         <?php if ($navShowMaintenance): ?>
             <li class="nav-item"><a class="nav-link <?= $curPage==='maintenance.php'?'active':'' ?>" href="maintenance.php">🛠️ แจ้งซ่อม</a></li>
         <?php if ($navShowMaintenance): ?>
-            <li class="nav-item"><a class="nav-link <?= $curPage==='assets.php'?'active':'' ?>" href="assets.php">?? ??????????????</a></li>
+            <li class="nav-item"><a class="nav-link <?= $curPage==='assets.php'?'active':'' ?>" href="assets.php">📦 ทะเบียนทรัพย์สิน</a></li>
         <?php endif; ?>
         <?php endif; ?>
     </ul>

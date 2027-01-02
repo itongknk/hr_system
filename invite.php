@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $existingEmp = $dupStmt->fetch(PDO::FETCH_ASSOC);
             if (is_array($existingEmp)) {
                 $pdo->rollBack();
-                $message = '????? LINE ?????????/??????????????????????? (?????: ' . (string)($existingEmp['status'] ?? 'Pending') . ')';
+                $message = 'บัญชี LINE นี้ถูกผูกไว้แล้ว (สถานะ: ' . (string)($existingEmp['status'] ?? 'Pending') . ')';
                 goto render_invite_page;
             }
 

@@ -46,7 +46,7 @@ if (!in_array($role, $allowedRoles, true)) {
             $pdo->prepare("INSERT INTO departments (organization_id, name, is_active) VALUES (:oid, :n, true)")->execute([':oid'=>$orgId, ':n'=>trim((string)$_POST['name'])]);
             $msg = 'เพิ่มแผนกเรียบร้อยแล้ว';
         } elseif ($act === 'add_shift') {
-            $pdo->prepare("INSERT INTO shifts (organization_id, name, start_time, end_time, grace_late_minutes, is_active) VALUES (:oid, :n, :st, :et, :gr, true)")
+            $pdo->prepare("INSERT INTO shifts (organization_id, name, start_time, end_time, grace_late_minutes, late_grace_minutes, is_active) VALUES (:oid, :n, :st, :et, :gr, :gr, true)")
                 ->execute([':oid'=>$orgId, ':n'=>trim((string)$_POST['name']), ':st'=>$_POST['start_time'], ':et'=>$_POST['end_time'], ':gr'=>(int)($_POST['grace'] ?? 15)]);
             $msg = 'เพิ่มกะเวลาทำงานเรียบร้อยแล้ว';
         } elseif ($act === 'add_holiday') {

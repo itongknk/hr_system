@@ -7,6 +7,32 @@ require_once __DIR__ . '/../includes/auth.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $actor = hrRequireRole($pdo, ['super_admin']);
+if (!function_exists('hrRequirePostAndCsrf')) {
+    function hrRequirePostAndCsrf(): void {
+        if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'message' => 'Method not allowed'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $raw = (string)file_get_contents('php://input');
+        $json = json_decode($raw, true);
+        $token = (string)(
+            $_POST['csrf_token']
+            ?? $_SERVER['HTTP_X_CSRF_TOKEN']
+            ?? (is_array($json) ? ($json['csrf_token'] ?? '') : '')
+        );
+        $ok = function_exists('verify_csrf') ? verify_csrf($token !== '' ? $token : null) : false;
+        if (!$ok) {
+            $expected = (string)($_SESSION['csrf_token'] ?? '');
+            $ok = ($expected !== '' && $token !== '' && hash_equals($expected, $token));
+        }
+        if (!$ok) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'message' => 'Invalid or expired CSRF token'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+}
 hrRequirePostAndCsrf();
 
 $input = json_decode((string)file_get_contents('php://input'), true) ?: $_POST;

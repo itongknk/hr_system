@@ -23,7 +23,7 @@ if (!$pdo instanceof PDO) {
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'ไม่สามารถนำเข้าข้อมูลพนักงานได้ กรุณาตรวจสอบรูปแบบไฟล์และลองใหม่'], JSON_UNESCAPED_UNICODE);
     exit;
-} // ???????????????? DB ????????? includes/config.php ??????????
+} // ตรวจสอบการเชื่อมต่อ DB ผ่าน includes/config.php
 $actor = hrUserResolveActor($pdo);
 if (!is_array($actor)) {
     http_response_code(401);

@@ -125,6 +125,12 @@ foreach (($data['events'] ?? []) as $event) {
                     $buttons[] = ['type' => 'button', 'style' => 'secondary', 'action' => ['type' => 'uri', 'label' => 'ตั้งค่าองค์กร / อนุมัติพนักงาน', 'uri' => $baseLogin . urlencode('/admin/org_settings.php')]];
                 }
             }
+            if ($role === 'super_admin') {
+                $buttons[] = ['type' => 'button', 'style' => 'secondary', 'action' => ['type' => 'uri', 'label' => 'จัดการองค์กร / คำขอเปิดองค์กร', 'uri' => $baseLogin . urlencode('/admin/manage_organizations.php')]];
+            }
+            $buttons[] = ['type' => 'button', 'style' => 'secondary', 'action' => ['type' => 'uri', 'label' => 'สมัครเปิดองค์กรใหม่', 'uri' => "{$baseUrl}/public/apply_organization.php?userid={$lineUid}"]];
+            if (false) {
+            }
 
             $messages[] = [
                 'type' => 'flex',
@@ -143,7 +149,7 @@ foreach (($data['events'] ?? []) as $event) {
             ];
         }
     } catch (Throwable $e) {
-        $messages[] = function_exists('hrBuildFlexMessage') ? hrBuildFlexMessage('?????????????', 'SYSTEM ERROR', [['label' => '??????????', 'value' => $e->getMessage()]], '#DC2626') : ['type' => 'text', 'text' => 'System error: ' . $e->getMessage()];
+        $messages[] = function_exists('hrBuildFlexMessage') ? hrBuildFlexMessage('เกิดข้อผิดพลาดในระบบ', 'SYSTEM ERROR', [['label' => 'รายละเอียด', 'value' => $e->getMessage()]], '#DC2626') : ['type' => 'text', 'text' => 'System error: ' . $e->getMessage()];
     }
 
     $orgToken = (!empty($resolvedOrgId) && function_exists('hrResolveLineToken')) ? hrResolveLineToken($pdo, (string)$resolvedOrgId) : '';
